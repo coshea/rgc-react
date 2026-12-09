@@ -65,3 +65,33 @@ describe("addToast provider wrapper", () => {
     expect(toastMock).toHaveBeenCalledWith("Info", undefined);
   });
 });
+
+describe("addToast options", () => {
+  beforeEach(() => {
+    toastMock.mockReset();
+    Object.assign(toastMock, { close: vi.fn() });
+  });
+
+  it("passes timeout and an action that closes its own toast", () => {
+    toastMock.mockReturnValue("toast-1");
+    const onPress = vi.fn();
+
+    addToast({
+      title: "Update",
+      timeout: 0,
+      action: { label: "Refresh", onPress },
+    });
+
+    const [, opts] = toastMock.mock.calls[0];
+    expect(opts).toMatchObject({
+      timeout: 0,
+      actionProps: { children: "Refresh" },
+    });
+
+    opts.actionProps.onPress();
+    expect(
+      (toastMock as unknown as { close: ReturnType<typeof vi.fn> }).close,
+    ).toHaveBeenCalledWith("toast-1");
+    expect(onPress).toHaveBeenCalledOnce();
+  });
+});

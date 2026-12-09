@@ -401,7 +401,7 @@ export default function MembershipDirectoryPage() {
       />
       <div
         ref={stickyBarRef}
-        className="sticky top-[46px] z-20 -mx-4 mt-3 bg-background px-4 py-2 lg:static lg:mx-0 lg:mb-6 lg:mt-5 lg:p-0"
+        className="sticky top-[calc(46px+env(safe-area-inset-top))] z-20 -mx-4 mt-3 bg-background px-4 py-2 lg:static lg:mx-0 lg:mb-6 lg:mt-5 lg:p-0"
       >
         <DirectoryFilters
           query={query}

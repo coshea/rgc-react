@@ -16,32 +16,7 @@ import {
 import { addToast } from "@/providers/toast";
 import BackButton from "@/components/back-button";
 import { usePageTracking } from "@/hooks/usePageTracking";
-
-function isIosDevice(): boolean {
-  if (typeof navigator === "undefined") return false;
-
-  const userAgent = navigator.userAgent;
-  const isTouchMac =
-    navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1;
-
-  return /iPad|iPhone|iPod/i.test(userAgent) || isTouchMac;
-}
-
-function isStandaloneApp(): boolean {
-  if (typeof window === "undefined" || typeof navigator === "undefined") {
-    return false;
-  }
-
-  const standaloneMatch =
-    typeof window.matchMedia === "function" &&
-    window.matchMedia("(display-mode: standalone)").matches;
-
-  const standaloneNavigator = navigator as Navigator & {
-    standalone?: boolean;
-  };
-
-  return standaloneMatch || standaloneNavigator.standalone === true;
-}
+import { isIosDevice, isStandaloneApp } from "@/utils/pwa";
 
 export default function NotificationSettingsPage() {
   usePageTracking("Notification Settings");
@@ -305,7 +280,8 @@ export default function NotificationSettingsPage() {
               <div className="flex-1 min-w-0">
                 <p className="text-base">Tournament Updates & Cancellations</p>
                 <p className="text-sm text-muted">
-                  When registration opens, a tournament is canceled, or has important updates
+                  When registration opens, a tournament is canceled, or has
+                  important updates
                 </p>
               </div>
               <div className="w-16 flex justify-center">

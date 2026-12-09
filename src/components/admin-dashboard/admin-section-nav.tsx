@@ -53,7 +53,7 @@ export function AdminSectionNav<K extends string>({
   return (
     <>
       {/* Phone + tablet: sticky section picker below the site navbar */}
-      <div className="sticky top-[46px] z-30 -mx-4 mb-4 border-b border-separator bg-background/85 px-4 py-2 backdrop-blur-lg sm:-mx-6 sm:px-6 lg:hidden">
+      <div className="sticky top-[calc(46px+env(safe-area-inset-top))] z-30 -mx-4 mb-4 border-b border-separator bg-background/85 px-4 py-2 backdrop-blur-lg sm:-mx-6 sm:px-6 lg:hidden">
         <Dropdown>
           <Button
             aria-label={`Admin section: ${active.label}. Change section`}

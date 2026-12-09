@@ -5,6 +5,7 @@ import {
   LEGACY_FCM_TOKEN_ID_KEY,
 } from "@/hooks/usePushSubscription";
 import { NotificationPermissionPrompt } from "@/components/notification-permission-prompt";
+import { isStandaloneApp } from "@/utils/pwa";
 import { getUserProfile } from "@/api/users";
 import { getAnalyticsInstance } from "@/config/firebase";
 import { setUserProperties } from "firebase/analytics";
@@ -91,13 +92,7 @@ function shouldUseRedirectForGoogleSignIn(): boolean {
   // window.opener postMessage channel between SFSafariViewController and the
   // WKWebView that hosts the PWA. signInWithRedirect navigates the WKWebView
   // itself, and getRedirectResult picks up the credential after the page reloads.
-  const standaloneMedia =
-    typeof window.matchMedia === "function" &&
-    window.matchMedia("(display-mode: standalone)").matches;
-  const standaloneNavigator =
-    (navigator as Navigator & { standalone?: boolean }).standalone === true;
-
-  return standaloneMedia || standaloneNavigator;
+  return isStandaloneApp();
 }
 
 // Define the shape of the context value

@@ -13,25 +13,51 @@ export type ToastArgs = {
     | "accent"
     | "primary"
     | "secondary";
+  /** Milliseconds before auto-dismiss; 0 keeps the toast until closed. */
+  timeout?: number;
+  /** Optional action button; the toast closes after it is pressed. */
+  action?: { label: string; onPress: () => void };
 };
 
 /**
  * Wrapper around the HeroUI v3 toast() function.
  * Maps legacy `color` values to v3 helper methods so all call-sites stay unchanged.
  */
-export const addToast = ({ title, description, color }: ToastArgs): void => {
-  const opts = description ? { description } : undefined;
+export const addToast = ({
+  title,
+  description,
+  color,
+  timeout,
+  action,
+}: ToastArgs): void => {
+  let toastId: string | undefined;
+  const hasOptions = !!description || timeout !== undefined || !!action;
+  const opts = hasOptions
+    ? {
+        ...(description && { description }),
+        ...(timeout !== undefined && { timeout }),
+        ...(action && {
+          actionProps: {
+            children: action.label,
+            onPress: () => {
+              if (toastId) toast.close(toastId);
+              action.onPress();
+            },
+          },
+        }),
+      }
+    : undefined;
   switch (color) {
     case "success":
-      toast.success(title, opts);
+      toastId = toast.success(title, opts);
       break;
     case "danger":
-      toast.danger(title, opts);
+      toastId = toast.danger(title, opts);
       break;
     case "warning":
-      toast.warning(title, opts);
+      toastId = toast.warning(title, opts);
       break;
     default:
-      toast(title, opts);
+      toastId = toast(title, opts);
   }
 };

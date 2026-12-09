@@ -2,6 +2,10 @@ import { MainNavbar as MainNavbar } from "@/components/navbar-with-avatar";
 import { FirestoreFailureBanner } from "@/components/firestore-failure-banner";
 import { OfflineBanner } from "@/components/offline-banner";
 import { OfflineWarmup } from "@/components/offline-warmup";
+import { InstallAppPrompt } from "@/components/install-app-prompt";
+import { useAuth } from "@/providers/AuthProvider";
+import { siteConfig } from "@/config/site";
+import { useLocation } from "react-router-dom";
 import { useConsent } from "@/providers/ConsentProvider";
 import clsx from "clsx";
 
@@ -12,6 +16,11 @@ export default function DefaultLayout({
 }) {
   const { status, loading } = useConsent();
   const showConsentBanner = !loading && status === "unknown";
+  const { user, loading: authLoading } = useAuth();
+  const { pathname } = useLocation();
+  // Members only, on the home page, so it never interrupts a task.
+  const showInstallPrompt =
+    !authLoading && !!user && pathname === siteConfig.pages.home.link;
 
   return (
     <div className="relative flex min-h-screen flex-col">
@@ -27,6 +36,7 @@ export default function DefaultLayout({
       >
         <FirestoreFailureBanner />
         <OfflineBanner />
+        {showInstallPrompt && <InstallAppPrompt />}
         <OfflineWarmup />
         {children}
       </main>
