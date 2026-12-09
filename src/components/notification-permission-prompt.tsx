@@ -1,5 +1,5 @@
-import { Button } from "@heroui/react";
-import { Icon } from "@iconify/react";
+import { FloatingPromptCard } from "@/components/floating-prompt-card";
+import { useClaimPromptSlot } from "@/hooks/usePromptSlot";
 
 interface NotificationPermissionPromptProps {
   onAllow: () => void;
@@ -13,60 +13,23 @@ interface NotificationPermissionPromptProps {
  * Custom pre-permission prompt shown before the browser's native dialog.
  * Explains the value of push notifications and lets users opt in (or skip)
  * before the browser's irreversible permission request fires.
- *
- * Rendered as a fixed bottom-right card so it doesn't interrupt page content.
  */
 export function NotificationPermissionPrompt({
   onAllow,
   onDismiss,
   title = "Stay in the loop",
-  description = "Get notified about tournament registrations, results, and club\u00a0announcements.",
+  description = "Get notified about tournament registrations, results, and club announcements.",
   allowLabel = "Enable notifications",
 }: NotificationPermissionPromptProps) {
+  // Keeps the install-app prompt from stacking on top of this one.
+  useClaimPromptSlot();
   return (
-    <div
-      role="dialog"
-      aria-modal="false"
-      aria-label={title}
-      className="fixed bottom-6 right-5 z-[9999] w-80 animate-in slide-in-from-bottom-4 fade-in duration-300"
-    >
-      <div className="bg-surface border rounded-2xl shadow-2xl overflow-hidden">
-        {/* Colour accent bar */}
-        <div className="h-1 w-full bg-gradient-to-r from-primary to-secondary" />
-
-        <div className="p-5">
-          {/* Icon + heading */}
-          <div className="flex items-start gap-3 mb-3">
-            <div className="w-10 h-10 rounded-xl bg-accent/10 flex items-center justify-center shrink-0">
-              <Icon icon="lucide:bell-ring" className="text-2xl text-accent" />
-            </div>
-            <div>
-              <p className="font-semibold text-sm text-foreground leading-tight">
-                {title}
-              </p>
-              <p className="text-xs text-muted mt-0.5 leading-snug">
-                {description}
-              </p>
-            </div>
-          </div>
-
-          {/* Actions */}
-          <div className="flex gap-2 mt-4">
-            <Button size="sm" className="flex-1 font-medium" onPress={onAllow}>
-              <Icon icon="lucide:bell" className="text-sm shrink-0" />
-              {allowLabel}
-            </Button>
-            <Button
-              size="sm"
-              variant="tertiary"
-              className="shrink-0"
-              onPress={onDismiss}
-            >
-              Not now
-            </Button>
-          </div>
-        </div>
-      </div>
-    </div>
+    <FloatingPromptCard
+      title={title}
+      description={description}
+      icon="lucide:bell-ring"
+      allow={{ label: allowLabel, icon: "lucide:bell", onPress: onAllow }}
+      onDismiss={onDismiss}
+    />
   );
 }

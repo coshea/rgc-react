@@ -1120,7 +1120,7 @@ export const TournamentEditor: React.FC<TournamentEditorProps> = ({
       <EditorChipBar
         items={navItems}
         active={activeSection}
-        className="sticky top-[46px] z-30 -mx-3 border-b border-border bg-background px-3 sm:-mx-4 sm:px-4 md:hidden"
+        className="sticky top-[calc(46px+env(safe-area-inset-top))] z-30 -mx-3 border-b border-border bg-background px-3 sm:-mx-4 sm:px-4 md:hidden"
       />
 
       <div className="mt-4 md:grid md:grid-cols-[180px_minmax(0,1fr)] md:gap-8 lg:grid-cols-[200px_minmax(0,1fr)]">

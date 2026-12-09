@@ -2,6 +2,9 @@ import { defineConfig } from "vitest/config";
 import { resolve } from "path";
 
 export default defineConfig({
+  define: {
+    __APP_BUILD_ID__: JSON.stringify("test-build"),
+  },
   resolve: {
     alias: [
       { find: "@", replacement: resolve(__dirname, "src") },

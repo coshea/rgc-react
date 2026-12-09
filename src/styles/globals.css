@@ -23,6 +23,13 @@ body {
   color: var(--foreground);
 }
 
+/* viewport-fit=cover lets the installed app draw under the iOS status bar;
+   keep content clear of the notch in landscape. The navbar handles the top. */
+body {
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+
 /* `hidden` on both html and body turns body into its own scroll container,
    which breaks every `position: sticky` element (navbar, editor sidebar, save
    bars). `clip` blocks horizontal scroll without creating a scroll container. */

@@ -1,12 +1,34 @@
 import { sentryVitePlugin } from "@sentry/vite-plugin";
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 
 const isPreviewBuild = process.env.VITE_SENTRY_ENVIRONMENT === "preview";
 
+// Identifies this build. The running app compares it with /version.json to
+// tell an installed app (which can stay open for days) that a deploy is out.
+const buildId =
+  process.env.SENTRY_RELEASE || process.env.GITHUB_SHA || `local-${Date.now()}`;
+
+function versionFilePlugin(): Plugin {
+  return {
+    name: "rgc-version-file",
+    apply: "build",
+    generateBundle() {
+      this.emitFile({
+        type: "asset",
+        fileName: "version.json",
+        source: JSON.stringify({ buildId }),
+      });
+    },
+  };
+}
+
 // https://vitejs.dev/config/
 export default defineConfig({
+  define: {
+    __APP_BUILD_ID__: JSON.stringify(buildId),
+  },
   optimizeDeps: {},
   resolve: {
     tsconfigPaths: true,
@@ -14,6 +36,7 @@ export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
+    versionFilePlugin(),
     sentryVitePlugin({
       org: "ridgefield-golf-club",
       project: "rgc-react",

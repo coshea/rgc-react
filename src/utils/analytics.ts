@@ -21,6 +21,13 @@ export const AnalyticsEvent = {
   HOME_POPUP_VIEW: "home_popup_view",
   HOME_POPUP_CLICK: "home_popup_click",
   HOME_POPUP_DISMISS: "home_popup_dismiss",
+  // Installed app (params: method "native" | "ios_instructions").
+  PWA_INSTALL_PROMPT_VIEW: "pwa_install_prompt_view",
+  PWA_INSTALL_ACCEPTED: "pwa_install_accepted",
+  PWA_INSTALL_DISMISSED: "pwa_install_dismissed",
+  PWA_INSTALLED: "pwa_installed",
+  // Member tapped Refresh on the "new version available" toast.
+  APP_UPDATE_RELOAD: "app_update_reload",
 } as const;
 
 export type AnalyticsEventName =
