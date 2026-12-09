@@ -18,9 +18,14 @@ export default function DefaultLayout({
   const showConsentBanner = !loading && status === "unknown";
   const { user, loading: authLoading } = useAuth();
   const { pathname } = useLocation();
-  // Members only, on the home page, so it never interrupts a task.
+  // Members only, on the home page, and after the cookie banner (also at the
+  // bottom of the screen) has been answered.
   const showInstallPrompt =
-    !authLoading && !!user && pathname === siteConfig.pages.home.link;
+    !authLoading &&
+    !!user &&
+    pathname === siteConfig.pages.home.link &&
+    !loading &&
+    status !== "unknown";
 
   return (
     <div className="relative flex min-h-screen flex-col">

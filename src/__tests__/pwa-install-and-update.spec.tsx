@@ -22,6 +22,7 @@ vi.mock("@/utils/analytics", async (importOriginal) => {
 });
 
 import { InstallAppPrompt } from "@/components/install-app-prompt";
+import { NotificationPermissionPrompt } from "@/components/notification-permission-prompt";
 import { INSTALL_PROMPT_DISMISSED_KEY } from "@/hooks/useInstallPrompt";
 import {
   checkForAppUpdate,
@@ -78,6 +79,20 @@ describe("InstallAppPrompt", () => {
     });
     // The event is single-use, so the banner goes away.
     expect(screen.queryByText(/get the rgc app/i)).not.toBeInTheDocument();
+  });
+
+  it("waits while the notifications prompt is on screen", () => {
+    const { rerender } = render(
+      <>
+        <NotificationPermissionPrompt onAllow={vi.fn()} onDismiss={vi.fn()} />
+        <InstallAppPrompt />
+      </>,
+    );
+    fireBeforeInstallPrompt("accepted");
+    expect(screen.queryByText(/get the rgc app/i)).not.toBeInTheDocument();
+
+    rerender(<InstallAppPrompt />);
+    expect(screen.getByText(/get the rgc app/i)).toBeInTheDocument();
   });
 
   it("snoozes after Not now", () => {
