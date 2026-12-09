@@ -35,6 +35,10 @@ jobs:
           HEROUI_AUTH_TOKEN: ${{ secrets.HEROUI_AUTH_TOKEN }}
         run: npm ci
 
+      - name: Check HeroUI Pro installed
+        # npm ci succeeds even when the Pro postinstall skips its download.
+        run: node scripts/check-heroui-pro.mjs
+
       - name: Run tests
         run: npm run test
 
