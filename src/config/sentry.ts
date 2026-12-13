@@ -16,7 +16,8 @@ const enabled =
 
 // Sign-out terminates Firestore (clearOfflineData) and then reloads.
 // Components that re-render for the signed-out user in that gap hit the
-// terminated client; the reload discards them, so those errors are dropped.
+// terminated client, and requests still in flight fail with "Firestore
+// shutting down"; the reload discards them, so those errors are dropped.
 // Only for a short window, so a terminated client in any other situation (or
 // a reload that never happens) is still reported.
 const SIGN_OUT_TERMINATION_WINDOW_MS = 10_000;
@@ -34,7 +35,9 @@ export function isSignOutTerminationNoise(
   return (
     firestoreTerminatedForSignOutAt !== null &&
     now - firestoreTerminatedForSignOutAt <= SIGN_OUT_TERMINATION_WINDOW_MS &&
-    /The client has already been terminated/i.test(text)
+    /The client has already been terminated|Firestore shutting down/i.test(
+      text,
+    )
   );
 }
 
@@ -164,8 +167,12 @@ if (enabled) {
     // channels, which are also built in production mode, stay separate.
     environment: import.meta.env.VITE_SENTRY_ENVIRONMENT || import.meta.env.MODE,
 
-    // Privacy: keep PII off unless explicitly enabled.
-    sendDefaultPii: import.meta.env.VITE_SENTRY_SEND_DEFAULT_PII === "true",
+    // Privacy: keep PII off unless explicitly enabled. Leaving dataCollection
+    // out keeps the SDK's no-PII default; an empty object turns on every
+    // category, as sendDefaultPii: true used to.
+    ...(import.meta.env.VITE_SENTRY_SEND_DEFAULT_PII === "true"
+      ? { dataCollection: {} }
+      : {}),
 
     // Suppress only the known non-actionable abort noise from Firebase's internal
     // Firestore/webchannel transport when listeners are intentionally unsubscribed.
@@ -294,7 +301,7 @@ if (enabled) {
       return event;
     },
     integrations: [
-      Sentry.reactRouterV6BrowserTracingIntegration({
+      Sentry.reactRouterBrowserTracingIntegration({
         useEffect,
         useLocation,
         useNavigationType,
@@ -327,10 +334,8 @@ if (enabled) {
     // Enable logs to be sent to Sentry
     enableLogs: import.meta.env.VITE_SENTRY_ENABLE_LOGS !== "false",
 
-    // Metrics (experimental)
-    _experiments: {
-      enableMetrics: true,
-    },
+    // Metrics
+    enableMetrics: true,
   });
 
   // Emit a short runtime status to help verify Sentry is initialized in prod
