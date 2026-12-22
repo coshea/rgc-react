@@ -16,6 +16,7 @@ import {
 } from "firebase/analytics";
 import { getStorage, FirebaseStorage } from "firebase/storage";
 import { getFunctions, type Functions } from "firebase/functions";
+import { initAppCheck } from "@/config/appCheck";
 
 // Your web app's Firebase configuration
 // For Firebase JS SDK v7.20.0 and later, measurementId is optional
@@ -34,6 +35,10 @@ const firebaseConfig = {
 
 // Initialize Firebase
 const app: FirebaseApp = initializeApp(firebaseConfig);
+
+// Must run before any other Firebase service is used, so their requests carry
+// an App Check token.
+initAppCheck(app);
 
 // Initialize Firebase Authentication and get a reference to the service
 const authPersistence = [

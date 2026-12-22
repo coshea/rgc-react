@@ -11,21 +11,15 @@ import {
   Card,
 } from "@heroui/react";
 import { Icon } from "@iconify/react";
-import emailjs from "@emailjs/browser";
-import { EMAILJS_CONFIG, isEmailJSConfigured } from "@/config/emailjs";
+import * as Sentry from "@sentry/react";
+import { sendContactMessage } from "@/api/contact";
 import { siteConfig } from "@/config/site";
 import golfBallHoleImage from "@/assets/golf_ball_hole.jpg";
-import { executeRecaptcha } from "@/utils/recaptcha";
-
-// Disable EmailJS's internal Web Storage usage to prevent SecurityError in
-// browsers where storage access is blocked (Safari private mode / strict
-// cross-site tracking prevention). Storage is only used for deduplication;
-// disabling it has no effect on reliable delivery.
-emailjs.init({ storageProvider: undefined });
+import { CONTACT_MESSAGE_LIMITS } from "@@/types";
 
 export const ContactForm = () => {
   const [submitted, setSubmitted] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
+  const [failed, setFailed] = React.useState(false);
   const [sending, setSending] = React.useState(false);
   const [formData, setFormData] = React.useState({
     name: "",
@@ -38,39 +32,11 @@ export const ContactForm = () => {
   ) => {
     e.preventDefault();
 
-    if (!isEmailJSConfigured()) {
-      setError(
-        "Email service is not configured. Please contact the administrator.",
-      );
-      return;
-    }
-
     setSending(true);
-    setError(null);
+    setFailed(false);
 
     try {
-      // Generate reCAPTCHA token before submission
-      const token = await executeRecaptcha("contact_form");
-      if (!token) {
-        setError(
-          "Security check failed. Please refresh the page and try again.",
-        );
-        return;
-      }
-
-      // Send email using EmailJS
-      await emailjs.send(
-        EMAILJS_CONFIG.serviceId,
-        EMAILJS_CONFIG.templateId,
-        {
-          from_name: formData.name,
-          from_email: formData.email,
-          subject: `Contact Form Message from ${formData.name}`,
-          message: formData.message,
-          to_name: "RGC Admin", // You can customize this
-        },
-        EMAILJS_CONFIG.publicKey,
-      );
+      await sendContactMessage(formData);
 
       setSubmitted(true);
 
@@ -80,10 +46,8 @@ export const ContactForm = () => {
         setFormData({ name: "", email: "", message: "" });
       }, 3000);
     } catch (err) {
-      console.error("Failed to send email:", err);
-      setError(
-        "Failed to send message. Please try again later or contact us directly.",
-      );
+      Sentry.captureException(err);
+      setFailed(true);
     } finally {
       setSending(false);
     }
@@ -124,7 +88,7 @@ export const ContactForm = () => {
                   </Alert>
                 )}
 
-                {error && (
+                {failed && (
                   <Alert className="mb-4" status="danger">
                     <Alert.Indicator />
                     <Alert.Content>
@@ -155,6 +119,7 @@ export const ContactForm = () => {
                       </InputGroup.Prefix>
                       <InputGroup.Input
                         placeholder="Enter your name"
+                        maxLength={CONTACT_MESSAGE_LIMITS.name}
                         value={formData.name}
                         onChange={(e) =>
                           setFormData({ ...formData, name: e.target.value })
@@ -177,6 +142,7 @@ export const ContactForm = () => {
                       </InputGroup.Prefix>
                       <InputGroup.Input
                         placeholder="Enter your email"
+                        maxLength={CONTACT_MESSAGE_LIMITS.email}
                         value={formData.email}
                         onChange={(e) =>
                           setFormData({ ...formData, email: e.target.value })
@@ -190,6 +156,7 @@ export const ContactForm = () => {
                     <Label>Message</Label>
                     <TextArea
                       placeholder="Enter your message"
+                      maxLength={CONTACT_MESSAGE_LIMITS.message}
                       rows={4}
                       value={formData.message}
                       onChange={(e) =>

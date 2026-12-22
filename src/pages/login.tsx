@@ -21,7 +21,6 @@ import { isSignInWithEmailLink, getAdditionalUserInfo } from "firebase/auth";
 import { auth } from "@/config/firebase";
 import { extractFirebaseAuthError } from "@/utils/firebaseErrors";
 import { usePageTracking } from "@/hooks/usePageTracking";
-import { executeRecaptcha } from "@/utils/recaptcha";
 import { hydrateUserProfileFromAuth } from "@/api/users";
 import { consumePendingSignupProfile } from "@/utils/pendingSignupProfile";
 import { parseDisplayName } from "@/utils/profileCompletion";
@@ -275,20 +274,6 @@ export default function LoginPage() {
     setIsSubmitting(true);
 
     try {
-      // Execute reCAPTCHA for login
-      const token = await executeRecaptcha("login");
-      if (!token) {
-        setInlineError(
-          "Security check failed. Please refresh the page and try again.",
-        );
-        addToast({
-          title: "Login failed",
-          description: "reCAPTCHA verification failed.",
-          color: "danger",
-        });
-        return;
-      }
-
       if (loginMode === "magic-link") {
         if (email) {
           try {
@@ -353,13 +338,6 @@ export default function LoginPage() {
   const handleGoogleSignIn = async () => {
     try {
       setIsSubmitting(true);
-      // Execute reCAPTCHA for Google login
-      const token = await executeRecaptcha("google_login");
-      if (!token) {
-        setInlineError("Security check failed. Please try again.");
-        return;
-      }
-
       const result = await signInWithGoogle();
       // If redirect fallback was used the function may return void.
       if (!result) return;

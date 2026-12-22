@@ -55,12 +55,6 @@ if (typeof Element.prototype.getAnimations !== "function") {
   vi.stubGlobal("sessionStorage", makeStorage());
 })();
 
-// Mock reCAPTCHA to always succeed in tests by default
-vi.mock("@/utils/recaptcha", () => ({
-  executeRecaptcha: vi.fn().mockResolvedValue("mock-token"),
-  RECAPTCHA_SITE_KEY: "mock-key",
-}));
-
 // Mock @iconify/react with a lightweight functional component that does not schedule timers.
 vi.mock("@iconify/react", () => {
   type IconProps = { icon?: string; className?: string };

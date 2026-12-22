@@ -22,7 +22,6 @@ import { useNavigate } from "react-router-dom";
 import { addToast } from "@/providers/toast";
 import { extractFirebaseAuthError } from "@/utils/firebaseErrors";
 import { usePageTracking } from "@/hooks/usePageTracking";
-import { executeRecaptcha } from "@/utils/recaptcha";
 import { hydrateUserProfileFromAuth } from "@/api/users";
 import { auth } from "@/config/firebase";
 import { parseDisplayName } from "@/utils/profileCompletion";
@@ -94,20 +93,6 @@ export default function SignUpPage() {
     setIsSubmitting(true);
 
     try {
-      // Execute reCAPTCHA for sign up
-      const token = await executeRecaptcha("signup");
-      if (!token) {
-        setInlineError(
-          "Security check failed. Please refresh the page and try again.",
-        );
-        addToast({
-          title: "Sign up failed",
-          description: "reCAPTCHA verification failed.",
-          color: "danger",
-        });
-        return;
-      }
-
       if (!firstName.trim() || !lastName.trim()) {
         setInlineError("First and last name are required.");
         addToast({
@@ -205,13 +190,6 @@ export default function SignUpPage() {
   const handleGoogleSignUp = async () => {
     try {
       setIsSubmitting(true);
-      // Execute reCAPTCHA for Google signup
-      const token = await executeRecaptcha("google_signup");
-      if (!token) {
-        setInlineError("Security check failed. Please try again.");
-        return;
-      }
-
       const result = await signInWithGoogle();
       // If a redirect fallback was used the function may return void.
       if (!result) return;
@@ -259,9 +237,9 @@ export default function SignUpPage() {
       case "auth/invalid-email":
         return "The email address is not valid.";
       case "auth/weak-password":
-        return "Password is too weak. Use at least 6 characters (more is better).";
+        return "Password is too weak. Use at least 10 characters.";
       case "auth/password-does-not-meet-requirements":
-        return "Password must contain at least 6 characters.";
+        return "Password must contain at least 10 characters.";
       case "auth/operation-not-allowed":
         return "Sign up is disabled. Please contact support.";
       case "auth/popup-closed-by-user":
@@ -413,7 +391,7 @@ export default function SignUpPage() {
                     <Label>Password</Label>
                     <InputGroup>
                       <InputGroup.Input
-                        placeholder="Enter your password"
+                        placeholder="At least 10 characters"
                         type={isVisible ? "text" : "password"}
                       />
                       <InputGroup.Suffix>
