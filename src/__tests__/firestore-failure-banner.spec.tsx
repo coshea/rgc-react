@@ -76,7 +76,7 @@ describe("FirestoreFailureBanner", () => {
     render(<FirestoreFailureBanner />);
     await act(async () => {
       await queryClient
-        .fetchQuery({ queryKey: ["x"], queryFn: () => Promise.reject(assertionError) })
+        .query({ queryKey: ["x"], queryFn: () => Promise.reject(assertionError) })
         .catch(() => undefined);
     });
     expect(screen.getByRole("alert")).toBeInTheDocument();
@@ -98,7 +98,7 @@ describe("FirestoreFailureBanner", () => {
     render(<FirestoreFailureBanner />);
     await act(async () => {
       await queryClient
-        .fetchQuery({ queryKey: ["y"], queryFn: () => Promise.reject(new Error("offline")) })
+        .query({ queryKey: ["y"], queryFn: () => Promise.reject(new Error("offline")) })
         .catch(() => undefined);
     });
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
