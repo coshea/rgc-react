@@ -105,3 +105,18 @@ export function emailIssueDocId(email: string): string {
   // "/" is legal in an address but not in a Firestore doc id.
   return email.trim().toLowerCase().replace(/\//g, "_");
 }
+
+export type ContactMessageRequest = {
+  name: string;
+  email: string;
+  message: string;
+};
+
+export type ContactMessageResponse = { ok: true };
+
+/** Longest values `send_contact_message` accepts; the form uses them too. */
+export const CONTACT_MESSAGE_LIMITS = {
+  name: 100,
+  email: 254,
+  message: 5000,
+} as const;

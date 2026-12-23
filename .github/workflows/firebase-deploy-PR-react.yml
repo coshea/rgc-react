@@ -31,15 +31,24 @@ jobs:
           VITE_SENTRY_ENVIRONMENT: preview
           SENTRY_RELEASE: rgc-react@pr-${{ github.event.pull_request.number }}+${{ github.event.pull_request.head.sha }}
           VITE_RECAPTCHA_SITE_KEY: ${{ secrets.VITE_RECAPTCHA_SITE_KEY }}
-          VITE_EMAILJS_SERVICE_ID: ${{ secrets.VITE_EMAILJS_SERVICE_ID }}
-          VITE_EMAILJS_TEMPLATE_ID: ${{ secrets.VITE_EMAILJS_TEMPLATE_ID }}
-          VITE_EMAILJS_PUBLIC_KEY: ${{ secrets.VITE_EMAILJS_PUBLIC_KEY }}
           VITE_WEB_PUSH_VAPID_PUBLIC_KEY: ${{ secrets.VITE_WEB_PUSH_VAPID_PUBLIC_KEY }}
         # check-heroui-pro fails fast if the Pro postinstall skipped its download.
         run: npm ci && node scripts/check-heroui-pro.mjs && npm run test && npm run build
+      - name: Point Hosting at the preview site
+        # A separate site keeps one permanent address, which App Check, Auth and
+        # the API key allow-list; preview channels get a new one when they expire.
+        # Unlike channels, it isn't hidden from search engines by default.
+        run: |
+          jq '.hosting.site = "ridgefield-golf-club-preview"
+            | .hosting.headers += [{source: "**", headers: [{key: "X-Robots-Tag", value: "noindex"}]}]' \
+            firebase.json > "$RUNNER_TEMP/firebase.json"
+          mv "$RUNNER_TEMP/firebase.json" firebase.json
       - uses: FirebaseExtended/action-hosting-deploy@v0
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_RIDGEFIELD_GOLF_CLUB }}
           projectId: ridgefield-golf-club
-          channelId: preview
+          # "live" is the preview site's own live channel. Never remove target:
+          # without it this would deploy the PR to the production site.
+          channelId: live
+          target: ridgefield-golf-club-preview

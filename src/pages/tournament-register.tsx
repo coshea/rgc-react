@@ -12,7 +12,6 @@ import {
 import { usePageTracking } from "@/hooks/usePageTracking";
 import { addToast } from "@/providers/toast";
 import { Tournament } from "@/types/tournament";
-import { executeRecaptcha } from "@/utils/recaptcha";
 import { isRegistrationOpen } from "@/utils/tournamentStatus";
 import type { User } from "@/api/users";
 // Firestore access now centralized in '@/api/tournaments'. We dynamically import for
@@ -86,17 +85,6 @@ const TournamentRegister: React.FC = () => {
       if (!tournament?.firestoreId) return;
       setSubmitting(true);
       try {
-        // Generate reCAPTCHA token before tournament registration
-        const token = await executeRecaptcha("tournament_registration");
-        if (!token) {
-          addToast({
-            title: "Security Check Failed",
-            description: "reCAPTCHA verification failed. Please try again.",
-            color: "danger",
-          });
-          return;
-        }
-
         await upsertRegistration(tournament.firestoreId, registrationId, {
           team: members,
           ownerId,
