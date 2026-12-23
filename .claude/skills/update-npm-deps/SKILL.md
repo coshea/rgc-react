@@ -25,6 +25,7 @@ Dependency updates here break CI in two recurring ways. Follow these steps so ne
    git diff main -- package-lock.json | grep -A2 '"node_modules/heroui-pro"'
    ```
    If the output shows a version change, undo it: `git checkout main -- package.json package-lock.json`, `npm ci`, then redo steps 2–4 by name. Bump `heroui-pro` only in a PR of its own, and confirm in CI that the Pro code was downloaded.
+   Keep the `tar` override on 7.x until `heroui-pro` is at 1.0.3 or later: `tar` 8's `extract()` returns a promise, so the older installer's download fails in CI (`The "streams" argument must be specified`) while local installs pass from the cache.
 6. **Approve install scripts:** run `npm install-scripts ls` in both packages. `allowScripts` entries are per version, so a bumped `@heroui-pro/react` needs a new `@heroui-pro/react@<version>: true` entry. If that entry is missing, the Pro code never downloads either.
 7. **Verify locally:** `npm run build-full`, then `cd functions && npm test && npm run build`.
 8. **Verify in CI after pushing:** `gh pr checks <n> --watch`. Local runs can't catch failure 1. Both hosting workflows run `scripts/check-heroui-pro.mjs` right after `npm ci`; if it fails with "HeroUI Pro is not installed" (or tests fail with `Failed to resolve import "@heroui-pro/react/..."`), go back to step 5.
