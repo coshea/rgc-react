@@ -174,7 +174,9 @@ function useLongPress(onLongPress: () => void) {
   React.useEffect(() => cancel, [cancel]);
 
   const handlers = {
-    onPointerDown: (e: React.PointerEvent) => {
+    // Capture phase: React Aria stops pointerdown from bubbling out of the
+    // chip, so a bubble-phase listener on the wrapper never hears it.
+    onPointerDownCapture: (e: React.PointerEvent) => {
       fired.current = false;
       if (e.pointerType !== "touch") return;
       start.current = { x: e.clientX, y: e.clientY };
@@ -184,14 +186,14 @@ function useLongPress(onLongPress: () => void) {
         onLongPress();
       }, LONG_PRESS_MS);
     },
-    onPointerMove: (e: React.PointerEvent) => {
+    onPointerMoveCapture: (e: React.PointerEvent) => {
       if (!start.current) return;
       const dx = e.clientX - start.current.x;
       const dy = e.clientY - start.current.y;
       if (Math.hypot(dx, dy) > LONG_PRESS_MOVE_TOLERANCE) cancel();
     },
-    onPointerUp: cancel,
-    onPointerCancel: cancel,
+    onPointerUpCapture: cancel,
+    onPointerCancelCapture: cancel,
     // Android raises a context menu on long press; we've used the gesture.
     onContextMenu: (e: React.MouseEvent) => {
       if (fired.current) e.preventDefault();
@@ -241,8 +243,8 @@ function ReactionChip({
   );
 
   return (
-    // Native wrapper for the hold gesture: pointer events bubble up from the
-    // chip, which keeps its own press handling for the toggle.
+    // Native wrapper for the hold gesture: it sees pointer events on their way
+    // to the chip, which keeps its own press handling for the toggle.
     <span
       className="inline-flex select-none [-webkit-touch-callout:none]"
       {...(longPress ? hold.handlers : {})}

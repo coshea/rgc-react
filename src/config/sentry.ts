@@ -41,6 +41,25 @@ export function isSignOutTerminationNoise(
   );
 }
 
+/**
+ * Firestore's live connection drops whenever a laptop sleeps, and the browser
+ * reports the cut stream as an unhandled "Failed to fetch" with no stack
+ * (RGC-REACT-2T). Firestore reconnects by itself. A failed `fetch()` in our own
+ * code always has a stack (the SDK adds one if the browser doesn't), so it is
+ * still reported.
+ */
+export function isDroppedStreamNoise(event: Sentry.ErrorEvent): boolean {
+  const values = event.exception?.values ?? [];
+  if (values.length !== 1) return false;
+  const [{ type, value, mechanism, stacktrace }] = values;
+  return (
+    type === "TypeError" &&
+    /^(?:Failed to fetch|Load failed|network error)$/i.test(value ?? "") &&
+    mechanism?.type === "auto.browser.global_handlers.onunhandledrejection" &&
+    !stacktrace?.frames?.length
+  );
+}
+
 // Custom logger to match project guidelines
 export const logger = {
   fmt: (strings: TemplateStringsArray, ...values: any[]) => {
@@ -284,6 +303,10 @@ if (enabled) {
       }
 
       if (isSignOutTerminationNoise(combinedText)) {
+        return null;
+      }
+
+      if (isDroppedStreamNoise(event)) {
         return null;
       }
 
