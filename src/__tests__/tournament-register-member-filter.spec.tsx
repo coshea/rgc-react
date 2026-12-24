@@ -4,6 +4,10 @@ import "@testing-library/jest-dom";
 import TournamentRegister from "@/pages/tournament-register";
 
 // Mock router params
+vi.mock("@/hooks/useMemberAccess", () => ({
+  useMemberAccess: () => ({ canViewMembers: true, loading: false }),
+}));
+
 vi.mock("react-router-dom", () => ({
   useParams: () => ({ firestoreId: "t1" }),
   useNavigate: () => vi.fn(),

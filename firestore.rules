@@ -21,6 +21,37 @@ service cloud.firestore {
       );
     }
 
+    // The requester's own users/{uid} data. Only call when signed in.
+    function ownProfile() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+    function hasOwnProfile() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    // Board members run the member and payment reports in the admin dashboard.
+    function isBoardMember() {
+      return hasOwnProfile() && ownProfile().get('boardMember', false) == true;
+    }
+
+    // True once a member has ever paid dues; it doesn't lapse without renewal.
+    // Some older records store the year as a string. Members can't set
+    // lastPaidYear themselves (see protectedFields below).
+    function hasEverPaid() {
+      return hasOwnProfile() && (
+        (ownProfile().get('lastPaidYear', 0) is number
+          && ownProfile().get('lastPaidYear', 0) > 0)
+        || (ownProfile().get('lastPaidYear', '') is string
+          && ownProfile().get('lastPaidYear', '').matches('^[0-9]{4}$'))
+      );
+    }
+
+    // Who may see other members' profiles. Keep in step with useMemberAccess().
+    function canViewMembers() {
+      return hasEverPaid() || isBoardMember() || isAdmin();
+    }
+
     // Helper: validates required fields for a blog post document
     function isValidBlogPost(post) {
       return post.title is string &&
@@ -34,9 +65,18 @@ service cloud.firestore {
              post.updatedAt is timestamp;
     }
 
-    // Allow authenticated users to read the users collection
+    // Member profiles: your own, or everyone's once you have ever paid dues.
     match /users/{userId} {
-      allow read: if request.auth != null;
+      allow read: if request.auth != null
+        && (request.auth.uid == userId || canViewMembers());
+      // Birth year and shirt size live in memberPrivate/{uid}, because every
+      // paid member can read this document. Old copies may stay or be removed,
+      // but not added or changed.
+      function privateFieldsNotWritten() {
+        let changes = request.resource.data.diff(resource.data);
+        return !changes.addedKeys().hasAny(['birthYear', 'tShirtSize'])
+          && !changes.changedKeys().hasAny(['birthYear', 'tShirtSize']);
+      }
       // Allow users to write their own profile. Also allow admins to create or modify
       // other users' profiles (so admins can add members). Admin check uses custom
       // claim `request.auth.token.admin == true` or the admin collection lookup.
@@ -90,7 +130,8 @@ service cloud.firestore {
           && request.resource.data.email.trim().lower() == request.auth.token.email.lower()
           && request.resource.data.get('boardMember', false) != true
           && !(request.resource.data.get('role', null) is string)
-          && !request.resource.data.keys().hasAny(protectedFields()))
+          && !request.resource.data.keys().hasAny(protectedFields())
+          && !request.resource.data.keys().hasAny(['birthYear', 'tShirtSize']))
       );
       // Updates
       // Admin path: admins may update any user profile field.
@@ -109,7 +150,8 @@ service cloud.firestore {
       allow update: if request.auth != null
         && request.auth.uid == userId
         && boardFieldsUnchanged(request.resource.data, resource.data)
-        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(protectedFields());
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(protectedFields())
+        && privateFieldsNotWritten();
       allow delete: if isSelfOrAdmin();
 
       // FCM push notification tokens stored per-device for the user.
@@ -168,6 +210,19 @@ service cloud.firestore {
 
         allow delete: if request.auth != null && request.auth.uid == userId;
       }
+    }
+
+    // Details only the member and admins may see.
+    match /memberPrivate/{userId} {
+      function isSelf() {
+        return request.auth != null && request.auth.uid == userId;
+      }
+      allow read, delete: if isSelf() || isAdmin();
+      allow create, update: if (isSelf() || isAdmin())
+        && request.resource.data.keys().hasOnly(['birthYear', 'tShirtSize', 'updatedAt'])
+        && request.resource.data.get('birthYear', 0) is number
+        && request.resource.data.get('tShirtSize', '') is string
+        && request.resource.data.get('tShirtSize', '').size() <= 10;
     }
 
     // Collection-group reads (admin dashboard "push enabled" column). Rules on
@@ -382,11 +437,13 @@ service cloud.firestore {
 
     // Membership payment records: /memberPayments/{userId_year}
     // Naming convention enforced at write time via client (userId_year). Rules here:
-    // - Read: any authenticated user may read (to allow directory active status / profile views)
+    // - Read: the member's own records; admins and board members read all (dashboard reports).
+    //   Everyone else uses users/{uid}.lastPaidYear for paid status.
     // - Create: admins only. Creates are idempotent (client checks) but rules don't enforce idempotency.
     // - Update/Delete: admins only. Normal flow should rarely update except to correct status or refund.
     match /memberPayments/{paymentId} {
-      allow read: if request.auth != null;
+      allow read: if request.auth != null
+        && (resource.data.userId == request.auth.uid || isBoardMember() || isAdmin());
       function paymentStatusValid(data) {
         return data.status in ['confirmed', 'pending', 'refunded'];
       }

@@ -7,6 +7,10 @@ import { TournamentStatus } from "@/types/tournament";
 import { openRegistrationWindow } from "./tournament-utils";
 
 const addToastMock = vi.fn();
+vi.mock("@/hooks/useMemberAccess", () => ({
+  useMemberAccess: () => ({ canViewMembers: true, loading: false }),
+}));
+
 vi.mock("@/providers/toast", () => ({ addToast: (a: any) => addToastMock(a) }));
 vi.mock("@/providers/AuthProvider", () => ({
   useAuth: () => ({ user: { uid: "u1", displayName: "Alpha" } }),

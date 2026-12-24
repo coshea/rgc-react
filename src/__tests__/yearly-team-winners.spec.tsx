@@ -4,6 +4,10 @@ import "@testing-library/jest-dom";
 import { YearlyTeamWinners } from "@/components/yearly-team-winners";
 
 // Shim SearchInput so fireEvent.change triggers the onChange prop
+vi.mock("@/hooks/useMemberAccess", () => ({
+  useMemberAccess: () => ({ canViewMembers: true, loading: false }),
+}));
+
 vi.mock("@/components/search-input", () => ({
   SearchInput: ({ value, onChange, ariaLabel, placeholder }: any) => (
     <input

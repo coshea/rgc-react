@@ -10,6 +10,7 @@ import { Icon } from "@iconify/react";
 import { siteConfig } from "@/config/site";
 import BackButton from "@/components/back-button";
 import { useAuth } from "@/providers/AuthProvider";
+import { useMemberAccess } from "@/hooks/useMemberAccess";
 import { useUserById } from "@/hooks/useUserById";
 import {
   useUserChampionships,
@@ -18,6 +19,7 @@ import {
   useUserRegistrations,
 } from "@/hooks/useUserTournaments";
 import { usePageTracking } from "@/hooks/usePageTracking";
+import { MembersOnlyNotice } from "@/components/members-only-notice";
 import { useUsersMap } from "@/hooks/useUsers";
 import { ProfileSummaryCard } from "@/components/profile/profile-summary-card";
 import { ProfileStats } from "@/components/profile/profile-stats";
@@ -103,6 +105,8 @@ const UserProfilePage: React.FC = () => {
   const { user: currentUser } = useAuth();
   const { user: profileUser, isLoading: userLoading } = useUserById(userId);
 
+  const { canViewMembers } = useMemberAccess();
+
   const isOwnProfile = currentUser?.uid === userId;
 
   // Tournament data loads lazily after the basic profile renders.
@@ -133,6 +137,10 @@ const UserProfilePage: React.FC = () => {
 
   if (!userId) {
     return <Navigate to={siteConfig.pages.directory.link} replace />;
+  }
+
+  if (!isOwnProfile && !canViewMembers) {
+    return <MembersOnlyNotice className="mx-auto max-w-4xl py-16" />;
   }
 
   if (!profileUser) {

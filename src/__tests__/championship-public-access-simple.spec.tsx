@@ -26,6 +26,7 @@ vi.mock("@/config/firebase", () => ({
 // Mock API functions
 vi.mock("@/api/users", () => ({
   getUsers: vi.fn(),
+  getUsersByIds: vi.fn(),
 }));
 
 vi.mock("@/api/championships", () => ({
@@ -37,6 +38,9 @@ vi.mock("@/components/membership/hooks", () => ({
   useAdminFlag: () => ({ isAdmin: false, loadingAdmin: false }),
   useBoardMemberFlag: () => ({ isBoardMember: false, loadingBoard: false }),
 }));
+
+const access = vi.hoisted(() => ({ canViewMembers: true, loading: false }));
+vi.mock("@/hooks/useMemberAccess", () => ({ useMemberAccess: () => access }));
 
 // Mock championships hook
 vi.mock("@/hooks/useChampionships", () => ({
@@ -133,6 +137,7 @@ describe("Championship Public Access Integration", () => {
     mockGetUsers.mockResolvedValue(mockUsers);
     // Reset test auth global
     globalThis.__TEST_AUTH_USER = null;
+    access.canViewMembers = true;
     // Clear DOM between runs
     document.body.innerHTML = "";
   });
@@ -202,14 +207,13 @@ describe("Championship Public Access Integration", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("can test useUsers hook with public access", async () => {
-    // Ensure unauthenticated
-    globalThis.__TEST_AUTH_USER = null;
+  it("loads every member for people who may see them", async () => {
+    globalThis.__TEST_AUTH_USER = { uid: "user-1" };
 
     const { useUsers } = await import("@/hooks/useUsers");
     const wrapper = createWrapper();
 
-    const { result } = renderHook(() => useUsers({ publicNamesOnly: true }), {
+    const { result } = renderHook(() => useUsers(), {
       wrapper,
     });
 
@@ -220,15 +224,44 @@ describe("Championship Public Access Integration", () => {
     expect(result.current.users).toEqual(mockUsers);
   });
 
-  it("can test useUsersMap hook returns Map object", async () => {
-    // Ensure unauthenticated
+  it("loads only their own profile for accounts that have never paid", async () => {
+    globalThis.__TEST_AUTH_USER = { uid: "user-1" };
+    access.canViewMembers = false;
+    const { getUsersByIds } = await import("@/api/users");
+    vi.mocked(getUsersByIds).mockResolvedValue([mockUsers[0]]);
+    const { useUsers } = await import("@/hooks/useUsers");
+
+    const { result } = renderHook(() => useUsers(), {
+      wrapper: createWrapper(),
+    });
+
+    await waitFor(() => expect(result.current.users).toEqual([mockUsers[0]]));
+    expect(getUsersByIds).toHaveBeenCalledWith(["user-1"]);
+    expect(mockGetUsers).not.toHaveBeenCalled();
+  });
+
+  it("doesn't query members for visitors", async () => {
     globalThis.__TEST_AUTH_USER = null;
+    access.canViewMembers = false;
+    const { useUsers } = await import("@/hooks/useUsers");
+
+    const { result } = renderHook(() => useUsers(), {
+      wrapper: createWrapper(),
+    });
+
+    expect(result.current.users).toEqual([]);
+    expect(result.current.isLoading).toBe(false);
+    expect(mockGetUsers).not.toHaveBeenCalled();
+  });
+
+  it("can test useUsersMap hook returns Map object", async () => {
+    globalThis.__TEST_AUTH_USER = { uid: "user-1" };
 
     const { useUsersMap } = await import("@/hooks/useUsers");
     const wrapper = createWrapper();
 
     const { result } = renderHook(
-      () => useUsersMap({ publicNamesOnly: true }),
+      () => useUsersMap(),
       { wrapper },
     );
 
@@ -245,13 +278,12 @@ describe("Championship Public Access Integration", () => {
     // Mock API error
     mockGetUsers.mockRejectedValue(new Error("API Error"));
 
-    // Ensure unauthenticated
-    globalThis.__TEST_AUTH_USER = null;
+    globalThis.__TEST_AUTH_USER = { uid: "user-1" };
 
     const { useUsers } = await import("@/hooks/useUsers");
     const wrapper = createWrapper();
 
-    const { result } = renderHook(() => useUsers({ publicNamesOnly: true }), {
+    const { result } = renderHook(() => useUsers(), {
       wrapper,
     });
 

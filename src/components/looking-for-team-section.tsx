@@ -11,6 +11,7 @@ import {
   type LookingForTeamPost,
 } from "@/api/tournaments";
 import { getUserProfile, type UserProfilePayload } from "@/api/users";
+import { useMemberAccess } from "@/hooks/useMemberAccess";
 import { useUsersMap } from "@/hooks/useUsers";
 import { reportListenerError } from "@/utils/firebaseErrors";
 
@@ -56,6 +57,7 @@ export const LookingForTeamSection: React.FC<LookingForTeamSectionProps> = ({
   >({});
 
   const { usersMap } = useUsersMap();
+  const { canViewMembers, loading: loadingAccess } = useMemberAccess();
 
   // Subscribe to the lookingForTeam sub-collection. Posts are members-only in
   // firestore.rules, so only subscribe once authenticated.
@@ -86,6 +88,8 @@ export const LookingForTeamSection: React.FC<LookingForTeamSectionProps> = ({
   );
 
   useEffect(() => {
+    // Only people who may see members can read the owners' profiles.
+    if (!canViewMembers) return;
     let cancelled = false;
     (async () => {
       const missing = ownerIds.filter((uid) => owners[uid] === undefined);
@@ -115,7 +119,7 @@ export const LookingForTeamSection: React.FC<LookingForTeamSectionProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [ownerIds]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [ownerIds, canViewMembers]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const currentUserHasPost = useMemo(
     () => !!currentUserId && posts.some((p) => p.ownerId === currentUserId),
@@ -261,8 +265,9 @@ export const LookingForTeamSection: React.FC<LookingForTeamSectionProps> = ({
                   aria-hidden="true"
                 />
                 <p>
-                  These members are looking for a team to join. Click the email
-                  icon to reach out and invite them to yours.
+                  {canViewMembers || loadingAccess
+                    ? "These members are looking for a team to join. Click the email icon to reach out and invite them to yours."
+                    : "These members are looking for a team to join. Names and contact details are shown to paid members."}
                 </p>
               </div>
               <ul

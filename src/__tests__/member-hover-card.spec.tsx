@@ -13,6 +13,9 @@ vi.mock("@/providers/AuthProvider", () => ({
   useAuth: () => authState.value,
 }));
 
+const access = vi.hoisted(() => ({ canViewMembers: true, loading: false }));
+vi.mock("@/hooks/useMemberAccess", () => ({ useMemberAccess: () => access }));
+
 vi.mock("@/api/users", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/users")>()),
   getUserProfile: vi.fn(async () => ({ displayName: "Pat Golfer" })),
@@ -36,6 +39,7 @@ const trigger = () =>
 describe("MemberHoverCard", () => {
   beforeEach(() => {
     authState.value = { loading: false, userLoggedIn: true };
+    access.canViewMembers = true;
   });
 
   it("wraps the name in a hover trigger for signed-in members", () => {
@@ -46,6 +50,13 @@ describe("MemberHoverCard", () => {
 
   it("renders plain children for visitors, who can't read profiles", () => {
     authState.value = { loading: false, userLoggedIn: false };
+    renderCard("uid-1");
+    expect(screen.getByText("Pat Golfer")).toBeTruthy();
+    expect(trigger()).toBeNull();
+  });
+
+  it("renders plain children for accounts that have never paid", () => {
+    access.canViewMembers = false;
     renderCard("uid-1");
     expect(screen.getByText("Pat Golfer")).toBeTruthy();
     expect(trigger()).toBeNull();

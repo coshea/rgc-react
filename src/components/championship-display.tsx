@@ -4,6 +4,7 @@ import { MemberHoverCard } from "@/components/member-hover-card";
 import { Icon } from "@iconify/react";
 import { Link } from "react-router-dom";
 import { useUsersMap } from "@/hooks/useUsers";
+import { useMemberAccess } from "@/hooks/useMemberAccess";
 import { useAuth } from "@/providers/AuthProvider";
 import type { UnifiedChampionship } from "@/types/championship";
 import { CHAMPIONSHIP_TYPES } from "@/types/championship";
@@ -21,10 +22,12 @@ export function ChampionshipCard({
   onEdit,
 }: ChampionshipCardProps) {
   const { user, userLoggedIn } = useAuth();
-  const { usersMap } = useUsersMap({ publicNamesOnly: true }); // Always fetch for public names
+  const { usersMap } = useUsersMap();
+  const { canViewMembers } = useMemberAccess();
 
-  // Only allow profile viewing for authenticated and verified users
-  const canViewProfiles = userLoggedIn && user?.emailVerified;
+  // Profiles open only for verified accounts that may see other members
+  const canViewProfiles =
+    userLoggedIn && user?.emailVerified && canViewMembers;
 
   const championshipTitle =
     CHAMPIONSHIP_TYPES[

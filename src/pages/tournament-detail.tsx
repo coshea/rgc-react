@@ -45,6 +45,7 @@ import { TeamRegistrationCard } from "@/components/team-registration-card";
 import GroupedWinners from "@/components/grouped-winners";
 import { getUsersByIds } from "@/api/users";
 import type { User } from "@/api/users";
+import { useMemberAccess } from "@/hooks/useMemberAccess";
 import { useUsersMap } from "@/hooks/useUsers";
 import { usePageTracking } from "@/hooks/usePageTracking";
 import { useAuth } from "@/providers/AuthProvider";
@@ -157,6 +158,7 @@ const TournamentDetailPage: React.FC = () => {
     Map<string, User>
   >(new Map());
   const { usersMap } = useUsersMap();
+  const { canViewMembers } = useMemberAccess();
 
   const bracketUserPhotoMap = React.useMemo(() => {
     const m = new Map<string, string>();
@@ -171,7 +173,7 @@ const TournamentDetailPage: React.FC = () => {
   // so we get full profile data even for users excluded from the bulk
   // getUsers() query (which omits docs without a displayName field).
   React.useEffect(() => {
-    if (!bracketTeamModal) return;
+    if (!bracketTeamModal || !canViewMembers) return;
     let cancelled = false;
     getUsersByIds(bracketTeamModal.memberIds).then((users) => {
       if (cancelled) return;
@@ -182,7 +184,7 @@ const TournamentDetailPage: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [bracketTeamModal]);
+  }, [bracketTeamModal, canViewMembers]);
   const [deleteConfirm, setDeleteConfirm] = React.useState(false);
   const [deleting, setDeleting] = React.useState(false);
   const [bracket, setBracket] = React.useState<TournamentBracket | null>(null);

@@ -7,6 +7,10 @@ import BoardOfGovernorsPage from "@/pages/board-of-governors";
 import type { EnrichedBoardMember } from "@/hooks/useBoardMembers";
 import { BOARD_ROLE_META } from "@/types/roles";
 
+vi.mock("@/hooks/useMemberAccess", () => ({
+  useMemberAccess: () => ({ canViewMembers: true, loading: false }),
+}));
+
 vi.mock("@/hooks/usePageTracking", () => ({
   usePageTracking: () => {},
 }));

@@ -1,10 +1,26 @@
+import * as Sentry from "@sentry/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getUserProfile, saveUserProfile } from "@/api/users";
+import { getMemberPrivateDetails } from "@/api/memberPrivate";
 import { uploadResizedProfilePicture } from "@/api/storage";
 import type { UserProfilePayload } from "@/api/users";
 import { useAuth } from "@/providers/AuthProvider";
+import { isFirestoreOfflineError } from "@/utils/firebaseErrors";
 
 type SaveVars = { data: UserProfilePayload; file?: File | null };
+
+/** The member's own profile, with the private details only they can read. */
+async function getOwnProfile(uid: string): Promise<UserProfilePayload | null> {
+  const [profile, details] = await Promise.all([
+    getUserProfile(uid),
+    // The rest of the profile still works without these.
+    getMemberPrivateDetails(uid).catch((error: unknown) => {
+      if (!isFirestoreOfflineError(error)) Sentry.captureException(error);
+      return {};
+    }),
+  ]);
+  return profile && { ...profile, ...details };
+}
 
 export function useUserProfile() {
   const { user } = useAuth();
@@ -15,7 +31,7 @@ export function useUserProfile() {
     queryKey: ["userProfile", uid],
     queryFn: async () => {
       if (!uid) return null;
-      return getUserProfile(uid);
+      return getOwnProfile(uid);
     },
     enabled: !!uid,
     staleTime: 1000 * 60 * 2, // 2 minutes

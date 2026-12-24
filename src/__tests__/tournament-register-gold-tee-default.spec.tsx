@@ -9,6 +9,10 @@ const upsertRegistrationMock = vi.fn(
   async (_tournamentId: string, _regId: string | null, _payload: unknown) => {},
 );
 
+vi.mock("@/hooks/useMemberAccess", () => ({
+  useMemberAccess: () => ({ canViewMembers: true, loading: false }),
+}));
+
 vi.mock("@/providers/AuthProvider", () => ({
   useAuth: () => ({ user: { uid: "u1", displayName: "Alpha" } }),
 }));

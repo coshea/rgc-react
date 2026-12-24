@@ -176,5 +176,11 @@ export const siteConfig = {
       link: "/admin/backfill-created-at",
       icon: "lucide:calendar-clock",
     },
+    memberPrivacy: {
+      title: "Member Privacy Update",
+      description: "One-time move of birth years and shirt sizes",
+      link: "/admin/member-privacy",
+      icon: "lucide:lock",
+    },
   },
 };

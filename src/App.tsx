@@ -67,6 +67,7 @@ const AdminNotificationsPage = lazy(
 const AdminBackfillCreatedAtPage = lazy(
   () => import("@/pages/admin-backfill-created-at"),
 );
+const AdminMemberPrivacyPage = lazy(() => import("@/pages/admin-member-privacy"));
 const NotificationSettingsPage = lazy(
   () => import("@/pages/notification-settings"),
 );
@@ -275,6 +276,15 @@ function App() {
                     </RequireAdmin>
                   }
                   path={siteConfig.pages.backfillCreatedAt.link}
+                />
+
+                <Route
+                  element={
+                    <RequireAdmin>
+                      <AdminMemberPrivacyPage />
+                    </RequireAdmin>
+                  }
+                  path={siteConfig.pages.memberPrivacy.link}
                 />
 
                 <Route
