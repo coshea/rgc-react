@@ -3,20 +3,41 @@
 name: Check Firebase Functions on PR
 
 on:
+  # No paths filter: a filtered-out required check stays pending and blocks the
+  # merge. A job skipped by `if` counts as passed, so `changes` decides instead.
   pull_request:
-    paths:
-      - "functions/**"
-      - ".github/workflows/functions-pr-check.yml"
 
 permissions:
   contents: read
+  pull-requests: read
 
 concurrency:
   group: functions-pr-check-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      functions: ${{ steps.files.outputs.functions }}
+    steps:
+      - name: Look for changes to functions
+        id: files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FILES_URL: repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/files
+        run: |
+          files=$(gh api --paginate "$FILES_URL" --jq '.[] | .filename, (.previous_filename // empty)')
+          if grep -qE '^(functions/|\.github/workflows/functions-pr-check\.yml$)' <<< "$files"; then
+            echo "functions=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "functions=false" >> "$GITHUB_OUTPUT"
+          fi
+
   check-functions:
+    needs: changes
+    # Skip only on a clear "false", so a failed lookup still runs the check.
+    if: ${{ !cancelled() && needs.changes.outputs.functions != 'false' }}
     runs-on: ubuntu-latest
     defaults:
       run:
