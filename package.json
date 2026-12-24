@@ -107,7 +107,6 @@
     "vitest": "^4.1.12"
   },
   "overrides": {
-    "tar": "^7.5.24",
     "@grpc/grpc-js": "^1.14.6",
     "figlet": "^1.11.3",
     "heroui-pro": {
