@@ -7,6 +7,10 @@ import { ChampionshipYearGroup } from "@/components/championship-display";
 import type { UnifiedChampionship } from "@/types/championship";
 
 // Mock hooks used in components
+vi.mock("@/hooks/useMemberAccess", () => ({
+  useMemberAccess: () => ({ canViewMembers: true, loading: false }),
+}));
+
 vi.mock("@/providers/AuthProvider", () => ({
   useAuth: () => ({
     user: null,

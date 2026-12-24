@@ -3,12 +3,13 @@ import {
   useMembersSubscription,
   useAdminFlag,
 } from "@/components/membership/hooks";
+import { useMemberAccess } from "@/hooks/useMemberAccess";
 import { useAuth } from "@/providers/AuthProvider";
 
 /**
  * useMembers
  * Unified hook for member data.
- * - Subscribes to all users when authenticated.
+ * - Subscribes to all users when the viewer may see them (`canViewMembers`).
  * - Uses users.lastPaidYear to determine active status.
  * - If user is NOT an admin: returns only active members (paid within the last 2 years).
  * - If admin: returns full list plus activeSet to allow UI toggling.
@@ -17,8 +18,9 @@ import { useAuth } from "@/providers/AuthProvider";
 export function useMembers(year = new Date().getFullYear()) {
   const { user, userLoggedIn, loading: authLoading } = useAuth();
   const { isAdmin, loadingAdmin } = useAdminFlag(user);
+  const { canViewMembers, loading: loadingAccess } = useMemberAccess();
   const { members, loadingMembers, error } = useMembersSubscription(
-    !!user && userLoggedIn,
+    !!user && userLoggedIn && canViewMembers,
   );
 
   const cutoffYear = year - 1;
@@ -50,7 +52,8 @@ export function useMembers(year = new Date().getFullYear()) {
 
   return {
     isAdmin,
-    loading: authLoading || loadingAdmin || loadingMembers,
+    canViewMembers,
+    loading: authLoading || loadingAccess || loadingAdmin || loadingMembers,
     members: filteredMembers,
     allMembers: members, // for admin toggles if needed
     activeSet,

@@ -7,6 +7,10 @@ import {
 } from "./helpers/autocomplete";
 
 // --- Mocks (must be declared before importing component) ---
+vi.mock("@/hooks/useMemberAccess", () => ({
+  useMemberAccess: () => ({ canViewMembers: true, loading: false }),
+}));
+
 vi.mock("@/hooks/useUsers", () => {
   let usersState = [
     { id: "u1", displayName: "Alpha", membershipType: "full" },

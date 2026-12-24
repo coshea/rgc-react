@@ -2,6 +2,8 @@ import { Button, Card } from "@heroui/react";
 import { Icon } from "@iconify/react";
 import { useEffect, useMemo, useState } from "react";
 import { FindAGamePost, deletePartnerPost } from "@/api/find-a-game";
+import { useMemberAccess } from "@/hooks/useMemberAccess";
+import { useAuth } from "@/providers/AuthProvider";
 import { getUserProfile, type UserProfilePayload } from "@/api/users";
 import { UserAvatar } from "@/components/avatar";
 import { MemberHoverCard } from "@/components/member-hover-card";
@@ -43,6 +45,10 @@ export function PostsList({
     Record<string, (UserProfilePayload & { id: string }) | null>
   >({});
 
+  const { user } = useAuth();
+  const uid = user?.uid;
+  const { canViewMembers, loading: loadingAccess } = useMemberAccess();
+
   // Collect unique ownerIds for the current posts
   const ownerIds = useMemo(
     () => Array.from(new Set(posts.map((p) => p.ownerId))),
@@ -52,7 +58,10 @@ export function PostsList({
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const missing = ownerIds.filter((uid) => owners[uid] === undefined);
+      // Accounts that have never paid can read only their own profile.
+      const missing = ownerIds.filter(
+        (id) => owners[id] === undefined && (canViewMembers || id === uid),
+      );
       if (missing.length === 0) return;
       const results = await Promise.all(
         missing.map(async (uid) => {
@@ -80,7 +89,7 @@ export function PostsList({
     return () => {
       cancelled = true;
     };
-  }, [ownerIds, owners]);
+  }, [ownerIds, owners, canViewMembers, uid]);
 
   // Inline edit removed; edits are handled via modal from parent
 
@@ -181,7 +190,7 @@ export function PostsList({
                 <span className="truncate font-semibold text-sm text-foreground">
                   {owners[p.ownerId]?.displayName ||
                     owners[p.ownerId]?.email?.split("@")[0] ||
-                    `Member (${p.ownerId.slice(0, 8)}...)`}
+                    "Member"}
                 </span>
               </MemberHoverCard>
 
@@ -241,6 +250,11 @@ export function PostsList({
 
   return (
     <div className="space-y-8">
+      {posts.length > 0 && !loadingAccess && !canViewMembers && (
+        <p className="text-sm text-muted">
+          Names and contact details are shown to paid members.
+        </p>
+      )}
       {posts.length === 0 && (
         <div className="text-center py-12">
           <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-default/20 flex items-center justify-center">

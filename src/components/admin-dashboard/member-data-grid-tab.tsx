@@ -1,12 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { DataGridColumn } from "@heroui-pro/react/data-grid";
 import { DataGrid } from "@heroui-pro/react/data-grid";
-import { Button, Chip, Spinner } from "@heroui/react";
+import { Alert, Button, Chip, Spinner, buttonVariants } from "@heroui/react";
+import { Link as RouterLink } from "react-router-dom";
 import { SearchInput } from "@/components/search-input";
 import { Icon } from "@iconify/react";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { useMembers } from "@/hooks/useMembers";
+import {
+  MEMBER_PRIVATE_KEY,
+  useMemberPrivateDetails,
+} from "@/hooks/useMemberPrivateDetails";
+import { withPrivateDetails } from "@/api/memberPrivate";
+import { siteConfig } from "@/config/site";
 import { useAuth } from "@/providers/AuthProvider";
 import {
   useAdminFlag,
@@ -65,6 +72,8 @@ interface MemberEditDialogProps {
   open: boolean;
   editing: User | null;
   isAdmin: boolean;
+  /** False until birth year and shirt size have loaded; they aren't saved then. */
+  hasPrivateDetails: boolean;
   onClose: () => void;
   onSaved: (uid: string) => void;
 }
@@ -75,6 +84,7 @@ function MemberEditDialog({
   open,
   editing,
   isAdmin,
+  hasPrivateDetails,
   onClose,
   onSaved,
 }: MemberEditDialogProps) {
@@ -92,14 +102,17 @@ function MemberEditDialog({
       lastName: editing.lastName ?? "",
       email: editing.email ?? "",
       phone: editing.phone ?? "",
-      birthYear:
-        typeof editing.birthYear === "number" ? String(editing.birthYear) : "",
       ghinNumber: editing.ghinNumber ?? "",
-      tShirtSize: editing.tShirtSize ?? "",
+      // Left out until loaded, so saving can't blank values we haven't seen.
+      ...(hasPrivateDetails && {
+        birthYear: editing.birthYear ? String(editing.birthYear) : "",
+        tShirtSize: editing.tShirtSize ?? "",
+      }),
       boardMember: !!editing.boardMember,
       role: editing.boardMember ? (editing.role ?? "") : "",
       defaultGoldTee: editing.defaultGoldTee,
     });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only the subject resets the form
   }, [editing]);
 
   // Reset prevIdRef when the dialog closes so reopening the same user still re-inits
@@ -137,9 +150,13 @@ function MemberEditDialog({
           lastName: String(form.lastName ?? "").trim(),
           email: String(form.email ?? ""),
           phone: phoneToSave,
-          birthYear: Number(String(form.birthYear ?? "")),
           ghinNumber: String(form.ghinNumber ?? "").trim(),
-          tShirtSize: String(form.tShirtSize ?? "") as User["tShirtSize"],
+          ...(form.birthYear !== undefined && {
+            birthYear: Number(form.birthYear),
+          }),
+          ...(form.tShirtSize !== undefined && {
+            tShirtSize: String(form.tShirtSize) as User["tShirtSize"],
+          }),
           boardMember: !!form.boardMember,
           role: form.boardMember ? String(form.role ?? "").trim() : null,
           ...(form.defaultGoldTee !== undefined &&
@@ -149,6 +166,7 @@ function MemberEditDialog({
         }),
       );
       qc.invalidateQueries({ queryKey: ["users"] });
+      qc.invalidateQueries({ queryKey: MEMBER_PRIVATE_KEY });
       qc.invalidateQueries({ queryKey: ["userProfile", editing.id] });
       onSaved(editing.id);
       return undefined;
@@ -199,9 +217,18 @@ export function MemberDataGridTab() {
   const { user: authUser } = useAuth();
   const { isAdmin } = useAdminFlag(authUser);
 
-  const { allMembers, loading, activeSet } = useMembers(currentYear);
+  const { allMembers: members, loading, activeSet } = useMembers(currentYear);
+  const { data: privateDetails } = useMemberPrivateDetails(isAdmin);
+  const allMembers = useMemo(
+    () => members.map((m) => withPrivateDetails(m, privateDetails)),
+    [members, privateDetails],
+  );
   const { pushEnabledUids } = useMembersPushStatus(isAdmin);
   const { data: emailIssues } = useEmailIssues(isAdmin);
+
+  // True until the one-time move to `memberPrivate` has been run.
+  const needsPrivacyUpdate =
+    isAdmin && members.some((m) => "birthYear" in m || "tShirtSize" in m);
 
   // Search filter
   const [search, setSearch] = useState("");
@@ -241,7 +268,7 @@ export function MemberDataGridTab() {
           m.id,
         email: m.email ?? "",
         phone: m.phone ?? "",
-        birthYear: String(m.birthYear ?? ""),
+        birthYear: m.birthYear ? String(m.birthYear) : "",
         ghinNumber: m.ghinNumber ?? "",
         tShirtSize: m.tShirtSize ?? "",
         membershipType: m.membershipType ?? "",
@@ -446,6 +473,28 @@ export function MemberDataGridTab() {
         </span>
       </div>
 
+      {needsPrivacyUpdate && (
+        <Alert status="warning">
+          <Alert.Indicator />
+          <Alert.Content>
+            <Alert.Title>Finish the member privacy update</Alert.Title>
+            <Alert.Description>
+              Some birth years and shirt sizes are still visible to other paid
+              members.
+            </Alert.Description>
+            <RouterLink
+              to={siteConfig.pages.memberPrivacy.link}
+              className={buttonVariants({
+                variant: "secondary",
+                className: "mt-2 h-11",
+              })}
+            >
+              Review and update
+            </RouterLink>
+          </Alert.Content>
+        </Alert>
+      )}
+
       {emailIssueCount > 0 && (
         <div
           role="status"
@@ -486,6 +535,7 @@ export function MemberDataGridTab() {
         open={modalOpen}
         editing={editing}
         isAdmin={isAdmin}
+        hasPrivateDetails={!!privateDetails}
         onClose={closeModal}
         onSaved={closeModal}
       />

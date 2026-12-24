@@ -5,6 +5,10 @@ import TournamentRegister from "@/pages/tournament-register";
 import { findAutocompleteButton } from "./helpers/autocomplete";
 
 // Mock Firebase Firestore functions
+vi.mock("@/hooks/useMemberAccess", () => ({
+  useMemberAccess: () => ({ canViewMembers: true, loading: false }),
+}));
+
 vi.mock("firebase/firestore", () => ({
   collection: vi.fn(() => ({})),
   doc: vi.fn(() => ({})),

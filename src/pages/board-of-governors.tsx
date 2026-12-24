@@ -2,13 +2,16 @@ import React from "react";
 import { Link as RouterLink } from "react-router-dom";
 import { Card, Spinner } from "@heroui/react";
 import { UserAvatar } from "@/components/avatar";
+import { MembersOnlyNotice } from "@/components/members-only-notice";
 import { useBoardMembers } from "@/hooks/useBoardMembers";
+import { useMemberAccess } from "@/hooks/useMemberAccess";
 import { usePageTracking } from "@/hooks/usePageTracking";
 import { EmptyStateMessage } from "@/components/empty-state-message";
 
 const BoardOfGovernorsPage: React.FC = () => {
   usePageTracking("Board of Governors");
   const { boardMembers, isLoading } = useBoardMembers();
+  const { canViewMembers } = useMemberAccess();
 
   return (
     <div className="max-w-6xl mx-auto px-4 pt-8 pb-24 sm:pt-12">
@@ -27,6 +30,8 @@ const BoardOfGovernorsPage: React.FC = () => {
         <div className="flex justify-center py-20">
           <Spinner aria-label="Loading board members" />
         </div>
+      ) : !canViewMembers ? (
+        <MembersOnlyNotice />
       ) : boardMembers.length === 0 ? (
         <EmptyStateMessage
           icon="lucide:users"

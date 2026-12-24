@@ -73,6 +73,13 @@ describe("GlobalSearchModal", () => {
   it("leaves admin and auth pages out", () => {
     render(<GlobalSearchModal isOpen onClose={vi.fn()} />);
 
+    for (const page of [
+      siteConfig.pages.memberPrivacy,
+      siteConfig.pages.backfillCreatedAt,
+    ]) {
+      expect(screen.queryByText(page.title)).not.toBeInTheDocument();
+    }
+
     expect(
       within(results()).queryByRole("menuitem", {
         name: new RegExp(siteConfig.pages.login.title),

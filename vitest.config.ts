@@ -47,6 +47,8 @@ export default defineConfig({
     // the pre-commit hook and causing unrelated failures).
     exclude: [
       "node_modules/**",
+      // Other checkouts of this repo made by Claude Code.
+      ".claude/worktrees/**",
       "functions/src/**",
       "functions/lib/**",
       "functions/node_modules/**",

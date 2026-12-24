@@ -19,3 +19,17 @@ export function isFullMember(
 ): u is User & { membershipType: "full" } {
   return !!u && u.membershipType === "full";
 }
+
+/**
+ * True once a member has ever paid dues; it doesn't lapse without renewal.
+ * Some older records store the year as a string. Mirrors `hasEverPaid()` in
+ * `firestore.rules`.
+ */
+export function hasEverPaid(
+  u: { lastPaidYear?: unknown } | null | undefined
+): boolean {
+  const year = u?.lastPaidYear;
+  return typeof year === "string"
+    ? /^[0-9]{4}$/.test(year)
+    : typeof year === "number" && year > 0;
+}

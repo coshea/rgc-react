@@ -22,7 +22,13 @@ import {
   useAdminFlag,
   useBoardMemberFlag,
 } from "@/components/membership/hooks";
+import { MembersOnlyNotice } from "@/components/members-only-notice";
 import { useMembers } from "@/hooks/useMembers";
+import {
+  MEMBER_PRIVATE_KEY,
+  useMemberPrivateDetails,
+} from "@/hooks/useMemberPrivateDetails";
+import { withPrivateDetails } from "@/api/memberPrivate";
 import { useEmailIssues } from "@/hooks/useEmailIssues";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { siteConfig } from "@/config/site";
@@ -123,6 +129,7 @@ export default function MembershipDirectoryPage() {
     ? (members.find((m) => m.id === selectedId) ?? null)
     : null;
 
+  const { data: privateDetails } = useMemberPrivateDetails(isAdmin);
   const { data: emailIssueData } = useEmailIssues(isAdmin);
   const emailIssues = showAdmin
     ? (emailIssueData ?? NO_EMAIL_ISSUES)
@@ -221,16 +228,20 @@ export default function MembershipDirectoryPage() {
     setOpen(true);
   }
 
-  function openEdit(u: User) {
+  function openEdit(member: User) {
+    const u = withPrivateDetails(member, privateDetails);
     setEditing(u);
     setForm({
       firstName: u.firstName || "",
       lastName: u.lastName || "",
       email: u.email || "",
       phone: u.phone || "",
-      birthYear: typeof u.birthYear === "number" ? String(u.birthYear) : "",
       ghinNumber: u.ghinNumber || "",
-      tShirtSize: u.tShirtSize || "",
+      // Left out until loaded, so saving can't blank values we haven't seen.
+      ...(privateDetails && {
+        birthYear: u.birthYear ? String(u.birthYear) : "",
+        tShirtSize: u.tShirtSize || "",
+      }),
       boardMember: !!u.boardMember,
       role: u.boardMember ? u.role || "" : "",
       defaultGoldTee: u.defaultGoldTee,
@@ -270,16 +281,21 @@ export default function MembershipDirectoryPage() {
           lastName: (form.lastName || "").trim(),
           email: form.email || "",
           phone: phoneToSave || "",
-          birthYear: Number(form.birthYear || 0),
           ghinNumber: (form.ghinNumber || "").trim(),
-          tShirtSize: (form.tShirtSize || "").trim() as User["tShirtSize"],
+          ...(form.birthYear !== undefined && {
+            birthYear: Number(form.birthYear || 0),
+          }),
+          ...(form.tShirtSize !== undefined && {
+            tShirtSize: form.tShirtSize.trim() as User["tShirtSize"],
+          }),
           boardMember: !!form.boardMember,
           role: form.boardMember ? (form.role || "").trim() : null,
           ...(typeof form.defaultGoldTee === "boolean" && {
             defaultGoldTee: form.defaultGoldTee,
           }),
         });
-        console.log("[Directory] User updated", { id: editing.id, ...form });
+        queryClient.invalidateQueries({ queryKey: MEMBER_PRIVATE_KEY });
+        console.log("[Directory] User updated", { id: editing.id });
 
         // Return undefined explicitly for updates
         return undefined;
@@ -298,10 +314,11 @@ export default function MembershipDirectoryPage() {
           migrationEligible: true,
         });
         const newUserId = docRef.id;
-        console.log("[Directory] User added", { id: newUserId, ...form });
+        console.log("[Directory] User added", { id: newUserId });
 
         // Invalidate users query to refresh the list
         queryClient.invalidateQueries({ queryKey: ["users"] });
+        queryClient.invalidateQueries({ queryKey: MEMBER_PRIVATE_KEY });
 
         setOpen(false);
 
@@ -369,6 +386,10 @@ export default function MembershipDirectoryPage() {
         <Spinner aria-label="Loading members" />
       </div>
     );
+  }
+
+  if (userLoggedIn && !membersHook.canViewMembers) {
+    return <MembersOnlyNotice className="mx-auto max-w-4xl px-4 py-16" />;
   }
 
   return (

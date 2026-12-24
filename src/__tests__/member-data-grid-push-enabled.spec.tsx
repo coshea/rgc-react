@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import "@testing-library/jest-dom";
+import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import { MemberDataGridTab } from "@/components/admin-dashboard/member-data-grid-tab";
@@ -155,7 +156,9 @@ describe("MemberDataGridTab push enabled column", () => {
 
     render(
       <QueryClientProvider client={queryClient}>
-        <MemberDataGridTab />
+        <MemoryRouter>
+          <MemberDataGridTab />
+        </MemoryRouter>
       </QueryClientProvider>,
     );
 
@@ -222,7 +225,9 @@ describe("MemberDataGridTab email issues", () => {
 
     render(
       <QueryClientProvider client={new QueryClient()}>
-        <MemberDataGridTab />
+        <MemoryRouter>
+          <MemberDataGridTab />
+        </MemoryRouter>
       </QueryClientProvider>,
     );
 

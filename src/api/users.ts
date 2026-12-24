@@ -12,10 +12,17 @@ import {
   orderBy,
   updateDoc,
   deleteDoc,
+  deleteField,
+  writeBatch,
   Timestamp,
   type FieldValue,
 } from "firebase/firestore";
 import type { MembershipType } from "@@/types";
+import {
+  memberPrivateRef,
+  privateDetailsPayload,
+  splitPrivateDetails,
+} from "@/api/memberPrivate";
 import { requireAdmin } from "@/utils/admin";
 
 /**
@@ -79,9 +86,9 @@ export function toDate(timestamp: FirestoreTimestamp | undefined): Date | null {
  *   Avoid setting manually unless importing legacy data.
  * - email: Primary contact + identity fallback when no name; required for login‑based flows.
  * - phone: Normalized phone string (see format helpers) used for directory and contact; optional.
- * - birthYear: Four-digit birth year for club reporting and age-based features; optional.
+ * - birthYear: Four-digit birth year for club reporting and age-based features; optional. Stored in `memberPrivate/{uid}`.
  * - ghinNumber: External GHIN / handicap system identifier.
- * - tShirtSize: Preferred apparel size selected from the supported club order options; optional.
+ * - tShirtSize: Preferred apparel size selected from the supported club order options; optional. Stored in `memberPrivate/{uid}`.
  * - photoURL: Avatar image URL (Firebase Storage or external); null indicates explicit removal.
  * - boardMember: True if serving on the Board of Governors (governs visibility of role and directory highlighting).
  * - role: Normalized board role string (validated against ALLOWED_BOARD_ROLES elsewhere). Null/empty when not a board member.
@@ -148,9 +155,7 @@ export async function createUser(data: UserProfilePayload) {
     displayName: displayName || undefined,
     email: data.email || "",
     phone: data.phone || "",
-    birthYear: data.birthYear,
     ghinNumber: data.ghinNumber || "",
-    tShirtSize: data.tShirtSize,
     photoURL: data.photoURL ?? null,
     boardMember: !!data.boardMember,
     role: data.boardMember ? data.role || null : null,
@@ -158,7 +163,24 @@ export async function createUser(data: UserProfilePayload) {
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   };
-  return await addDoc(collection(db, "users"), payload);
+  const ref = await addDoc(collection(db, "users"), payload);
+  const { details } = splitPrivateDetails(data);
+  if (details) {
+    await setDoc(memberPrivateRef(ref.id), privateDetailsPayload(details), {
+      merge: true,
+    });
+  }
+  return ref;
+}
+
+/**
+ * Removes the copies of the private details that older versions of the site
+ * kept in `users/{uid}`, for the fields being written now.
+ */
+function clearLegacyPrivateFields(details: object | null) {
+  return Object.fromEntries(
+    Object.keys(details ?? {}).map((key) => [key, deleteField()]),
+  );
 }
 
 /**
@@ -271,7 +293,8 @@ export async function saveUserProfile(uid: string, data: UserProfilePayload) {
 
   // Create payload and explicitly exclude board fields for security
   // Only admins should be able to set these fields
-  const { boardMember: _boardMember, role: _role, ...safeData } = data;
+  const { details, rest } = splitPrivateDetails(data);
+  const { boardMember: _boardMember, role: _role, ...safeData } = rest;
   const payload: Partial<FirestoreUserPayload> = {
     ...safeData,
     updatedAt: serverTimestamp(),
@@ -327,7 +350,16 @@ export async function saveUserProfile(uid: string, data: UserProfilePayload) {
     );
   }
 
+  // `merge: false` creates can't hold deleteField(), and have nothing to clear.
+  const updatePayload = { ...payload, ...clearLegacyPrivateFields(details) };
+
   try {
+    // Before the profile, so a failure never drops the older copy.
+    if (details) {
+      await setDoc(memberPrivateRef(uid), privateDetailsPayload(details), {
+        merge: true,
+      });
+    }
     if (!profileExists) {
       const createPayload: FirestoreUserPayload = {
         ...payload,
@@ -340,7 +372,7 @@ export async function saveUserProfile(uid: string, data: UserProfilePayload) {
       return await setDoc(profileRef, createPayload, { merge: false });
     }
 
-    return await setDoc(profileRef, payload, { merge: true });
+    return await setDoc(profileRef, updatePayload, { merge: true });
   } catch (err: any) {
     if (err?.code === "permission-denied") {
       // One retry after token refresh helps in rare auth-token timing races.
@@ -357,7 +389,7 @@ export async function saveUserProfile(uid: string, data: UserProfilePayload) {
           };
           return await setDoc(profileRef, retryCreatePayload, { merge: false });
         }
-        return await setDoc(profileRef, payload, { merge: true });
+        return await setDoc(profileRef, updatePayload, { merge: true });
       } catch {
         // Fall through to standardized error below.
       }
@@ -449,7 +481,8 @@ export async function updateUser(
     displayName: data.displayName,
   });
   const payload: Record<string, unknown> = {};
-  Object.entries(data).forEach(([k, v]) => {
+  const { details, rest } = splitPrivateDetails(data);
+  Object.entries(rest).forEach(([k, v]) => {
     if (v !== undefined) {
       // We use Record<string, unknown> for the accumulating object
       // to avoid `any` and then cast to the target type for the write.
@@ -458,13 +491,22 @@ export async function updateUser(
   });
   if (computed) payload.displayName = computed;
   payload.updatedAt = serverTimestamp();
-  await updateDoc(ref, payload as Partial<FirestoreUserPayload>);
+  if (!details) {
+    await updateDoc(ref, payload as Partial<FirestoreUserPayload>);
+    return;
+  }
+  const batch = writeBatch(db);
+  batch.update(ref, { ...payload, ...clearLegacyPrivateFields(details) });
+  batch.set(memberPrivateRef(uid), privateDetailsPayload(details), {
+    merge: true,
+  });
+  await batch.commit();
 }
 
 /** Admin-only: delete a user profile document. */
 export async function deleteUser(uid: string) {
-  const ref = doc(db, "users", uid);
-  await deleteDoc(ref);
+  await deleteDoc(memberPrivateRef(uid));
+  await deleteDoc(doc(db, "users", uid));
 }
 
 /**

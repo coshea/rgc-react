@@ -12,6 +12,9 @@ type FetchUserRegistrationReturn =
   | null;
 
 const addToastMock = vi.fn();
+const access = vi.hoisted(() => ({ canViewMembers: true, loading: false }));
+vi.mock("@/hooks/useMemberAccess", () => ({ useMemberAccess: () => access }));
+
 vi.mock("@/providers/toast", () => ({ addToast: (a: any) => addToastMock(a) }));
 
 vi.mock("@/providers/AuthProvider", () => ({
@@ -119,6 +122,18 @@ describe("TournamentRegister min team size", () => {
       screen.getByText(/add at least one teammate to register/i),
     ).toBeInTheDocument();
     expect(upsertRegistrationMock).not.toHaveBeenCalled();
+  });
+
+  it("explains why someone who has never paid can't choose teammates", async () => {
+    access.canViewMembers = false;
+    try {
+      renderPage();
+      expect(
+        await screen.findByText(/can't choose teammates yet/i),
+      ).toBeInTheDocument();
+    } finally {
+      access.canViewMembers = true;
+    }
   });
 
   it("allows solo registration when team size is 1", async () => {

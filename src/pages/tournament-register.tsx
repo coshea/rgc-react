@@ -16,6 +16,7 @@ import { isRegistrationOpen } from "@/utils/tournamentStatus";
 import type { User } from "@/api/users";
 // Firestore access now centralized in '@/api/tournaments'. We dynamically import for
 // potential bundle splitting since registration flow is a narrower usage path.
+import { useMemberAccess } from "@/hooks/useMemberAccess";
 import { useUsers } from "@/hooks/useUsers";
 import { useAuth } from "@/providers/AuthProvider";
 import { useOnlineStatus } from "@/hooks/useOnlineStatus";
@@ -33,6 +34,7 @@ const TournamentRegister: React.FC = () => {
   const [tournament, setTournament] = React.useState<Tournament | null>(null);
   const [loading, setLoading] = React.useState(true);
   const { users, isLoading: usersLoading } = useUsers();
+  const { canViewMembers, loading: loadingAccess } = useMemberAccess();
 
   // registration-related state must be declared before effects that use them
   const [teammates, setTeammates] = React.useState<string[]>([""]);
@@ -741,6 +743,22 @@ const TournamentRegister: React.FC = () => {
                     </span>
                   </Alert>
                 )}
+
+                {maxTeamSize > 1 && !loadingAccess && !canViewMembers ? (
+                  <Alert status="warning">
+                    <Alert.Indicator />
+                    <Alert.Content>
+                      <Alert.Title>
+                        You can&apos;t choose teammates yet
+                      </Alert.Title>
+                      <Alert.Description>
+                        The member list opens once your first dues payment is
+                        recorded. Until then, a paid member can register the
+                        team and add you.
+                      </Alert.Description>
+                    </Alert.Content>
+                  </Alert>
+                ) : null}
 
                 <RegistrationEditor
                   value={editorTeammates}

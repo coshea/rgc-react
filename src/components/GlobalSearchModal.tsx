@@ -16,6 +16,8 @@ const EXCLUDED_SEARCH_PATHS = new Set([
   siteConfig.pages.adminDashboard.link,
   siteConfig.pages.membershipDashboard.link,
   siteConfig.pages.adminNotifications.link,
+  siteConfig.pages.backfillCreatedAt.link,
+  siteConfig.pages.memberPrivacy.link,
   siteConfig.pages.notificationSettings.link,
   // Route pattern (/wrapped/:year), not a linkable page.
   siteConfig.pages.seasonWrapped.link,

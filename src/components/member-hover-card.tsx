@@ -7,6 +7,7 @@ import { Link as RouterLink } from "react-router-dom";
 import { computeDisplayName, toDate } from "@/api/users";
 import { UserAvatar } from "@/components/avatar";
 import { useUserChampionships } from "@/hooks/useChampionships";
+import { useMemberAccess } from "@/hooks/useMemberAccess";
 import { useUserById } from "@/hooks/useUserById";
 import { useYearlyWinnings } from "@/hooks/useYearlyWinnings";
 import { useAuth } from "@/providers/AuthProvider";
@@ -24,8 +25,8 @@ interface MemberHoverCardProps {
 
 /**
  * Mini profile for a member's avatar or name: hover (desktop), keyboard focus
- * or press-and-hold (touch) opens it. Members only, since `users` docs and
- * `/profile/:id` need sign-in; visitors just see the children. The profile is
+ * or press-and-hold (touch) opens it. Only for people who may read `users`
+ * docs (`useMemberAccess`); everyone else just sees the children. The profile is
  * fetched when the card first opens and cached by React Query.
  */
 export function MemberHoverCard({
@@ -34,8 +35,9 @@ export function MemberHoverCard({
   className,
 }: MemberHoverCardProps) {
   const { userLoggedIn, loading } = useAuth();
+  const { canViewMembers } = useMemberAccess();
 
-  if (!userId || loading || !userLoggedIn) return <>{children}</>;
+  if (!userId || loading || !userLoggedIn || !canViewMembers) return <>{children}</>;
 
   return (
     <HoverCard openDelay={500}>

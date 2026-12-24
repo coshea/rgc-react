@@ -8,6 +8,10 @@ import {
 
 // Mock hooks and APIs
 const addToastMock = vi.fn();
+vi.mock("@/hooks/useMemberAccess", () => ({
+  useMemberAccess: () => ({ canViewMembers: true, loading: false }),
+}));
+
 vi.mock("@/providers/toast", () => ({ addToast: (a: any) => addToastMock(a) }));
 vi.mock("@/providers/AuthProvider", () => ({
   useAuth: () => ({ user: { uid: "leader", displayName: "Leader User" } }),

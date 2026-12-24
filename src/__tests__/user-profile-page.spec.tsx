@@ -12,6 +12,10 @@ const registrationsState: {
   refetch: ReturnType<typeof vi.fn>;
 } = { data: [], isLoading: false, isError: false, refetch: vi.fn() };
 
+vi.mock("@/hooks/useMemberAccess", () => ({
+  useMemberAccess: () => ({ canViewMembers: true, loading: false }),
+}));
+
 vi.mock("@/providers/AuthProvider", () => ({
   useAuth: () => authState,
 }));

@@ -27,6 +27,7 @@ export function useAdminFlag(user: { uid?: string } | null) {
       return;
     }
     const uid = user.uid;
+    setLoadingAdmin(true);
     // Without an error callback a denied listen (seen right after email-link
     // sign-in) was uncaught and left loadingAdmin stuck on true.
     return subscribeWithAuthRetry(
@@ -152,6 +153,7 @@ export function useMembersSubscription(enabled: boolean) {
       setLoadingMembers(false);
       return;
     }
+    setLoadingMembers(true);
     const unsub = onUsersCollection(
       (snap: QuerySnapshot<DocumentData>) => {
         const arr: DirectoryUser[] = [];
