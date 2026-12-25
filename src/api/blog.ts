@@ -145,7 +145,10 @@ export async function createBlogPost(
 ): Promise<string> {
   const col = collection(db, BLOG_COLLECTION);
   const docData = {
-    ...post,
+    // Firestore rejects undefined, e.g. authorPhotoURL for an author with no photo
+    ...Object.fromEntries(
+      Object.entries(post).filter(([, v]) => v !== undefined),
+    ),
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
     publishedAt: post.publishedAt || null,

@@ -589,7 +589,14 @@ export async function updateMembershipSettings(
     await setDoc(
       ref,
       {
-        ...settings,
+        // An optional field left blank arrives as undefined, which Firestore
+        // rejects; remove the stored value instead.
+        ...Object.fromEntries(
+          Object.entries(settings).map(([key, value]) => [
+            key,
+            value === undefined ? deleteField() : value,
+          ]),
+        ),
         updatedAt: serverTimestamp(),
         updatedBy: user.uid,
       },

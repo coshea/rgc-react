@@ -729,7 +729,7 @@ export function EditMemberModal({
               </Tabs.ListContainer>
             </Tabs>
           </Modal.Header>
-          <Modal.Body className="pt-4 sm:min-h-104">
+          <Modal.Body className="pt-4 sm:min-h-[min(26rem,calc(100dvh-26rem))]">
             {tab === TAB.MEMBERSHIP && isAdmin
               ? membershipPanel
               : tab === TAB.NOTIFICATIONS && isAdmin && editing
