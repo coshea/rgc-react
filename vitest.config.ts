@@ -49,6 +49,8 @@ export default defineConfig({
       "node_modules/**",
       // Other checkouts of this repo made by Claude Code.
       ".claude/worktrees/**",
+      // Need the Firebase emulators: npm run test:rules and npm run test:e2e.
+      "e2e/**",
       "functions/src/**",
       "functions/lib/**",
       "functions/node_modules/**",

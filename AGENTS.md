@@ -19,6 +19,9 @@ npx tsc --noEmit             # type-check only
 npm run build:functions      # Cloud Functions (separate package in functions/, Node 22, CommonJS)
 cd functions && npm test     # functions tests (node env, functions/src/__tests__/*.spec.ts)
 npm run emulators            # Firebase emulators: auth, firestore, functions (UI :4000)
+npm run dev:demo             # site on :5174 against emulators with made-up data (accounts printed at start)
+npm run test:e2e             # Playwright browser tests against the emulators
+npm run test:rules           # firestore.rules / storage.rules tests against the emulators
 ```
 
 - **When to run `npm run build-full`:** after changes to types, component interfaces, Firebase interactions, routing or providers. You can skip it for edits that only change JSX string literals or Tailwind classes.
@@ -145,6 +148,8 @@ npm run emulators            # Firebase emulators: auth, firestore, functions (U
 - **Global mocks:** `src/test-setup.ts` already mocks framer-motion, `@iconify/react`, `matchMedia`, `ResizeObserver` and Web Storage, so don't re-mock them. `@heroui-pro/react/stepper` is aliased to a stub, because HeroUI Pro needs a license token at install time.
 - **Admin in tests:** to test admin UI, mock the hook: `vi.mock("@/components/membership/hooks", …)` returning `useAdminFlag: () => ({ isAdmin: true, loadingAdmin: false })` (see `payments-tab-reconcile.spec.tsx`).
 - **Coverage:** significant UI flow changes need at least one test.
+- **Emulator mode:** `USE_EMULATORS` (`src/config/emulators.ts`) points the site at the emulators under the project ID `demo-rgc`. It needs `import.meta.env.DEV`, so it can't be switched on in a production build; keep it that way. `.env.emulator` holds its settings and must never name a real service.
+- **Browser and rules tests (`e2e/`):** they need the Firebase CLI and Java 21, and run on PRs in `e2e.yml` (skipped when the site and rules are unchanged). Each test starts from `seed()` (`e2e/seed.ts`) with the made-up people in `e2e/people.ts`; never add real members. Import `test` from `e2e/fixtures.ts`: it fails a test when a page throws or contacts anything outside the emulators. Tests run at phone (375px) and desktop sizes. When you change `firestore.rules` or `storage.rules`, add a case in `e2e/rules/`. Cloud Functions, PayPal, email, push and App Check aren't covered.
 
 ## Workflow
 

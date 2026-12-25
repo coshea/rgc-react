@@ -27,6 +27,6 @@
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["src"],
+  "include": ["src", "e2e", "playwright.config.ts", "vitest.rules.config.ts"],
   "references": [{ "path": "./tsconfig.node.json" }]
 }
