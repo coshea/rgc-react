@@ -3,6 +3,7 @@ import {
   Auth,
   browserPopupRedirectResolver,
   browserLocalPersistence,
+  connectAuthEmulator,
   inMemoryPersistence,
   indexedDBLocalPersistence,
   initializeAuth,
@@ -14,9 +15,23 @@ import {
   setAnalyticsCollectionEnabled,
   type Analytics,
 } from "firebase/analytics";
-import { getStorage, FirebaseStorage } from "firebase/storage";
-import { getFunctions, type Functions } from "firebase/functions";
+import {
+  connectStorageEmulator,
+  getStorage,
+  FirebaseStorage,
+} from "firebase/storage";
+import {
+  connectFunctionsEmulator,
+  getFunctions,
+  type Functions,
+} from "firebase/functions";
 import { initAppCheck } from "@/config/appCheck";
+import {
+  EMULATOR_HOST,
+  EMULATOR_PORTS,
+  EMULATOR_PROJECT_ID,
+  USE_EMULATORS,
+} from "@/config/emulators";
 
 // Your web app's Firebase configuration
 // For Firebase JS SDK v7.20.0 and later, measurementId is optional
@@ -33,12 +48,24 @@ const firebaseConfig = {
   measurementId: "G-JB5LWL67NH",
 };
 
+// Nothing in here identifies the real project, so a service that is missing
+// its emulator fails instead of reaching production.
+const emulatorConfig = {
+  apiKey: "demo-api-key",
+  authDomain: `${EMULATOR_PROJECT_ID}.firebaseapp.com`,
+  projectId: EMULATOR_PROJECT_ID,
+  storageBucket: `${EMULATOR_PROJECT_ID}.appspot.com`,
+  appId: "demo-app-id",
+};
+
 // Initialize Firebase
-const app: FirebaseApp = initializeApp(firebaseConfig);
+const app: FirebaseApp = initializeApp(
+  USE_EMULATORS ? emulatorConfig : firebaseConfig,
+);
 
 // Must run before any other Firebase service is used, so their requests carry
-// an App Check token.
-initAppCheck(app);
+// an App Check token. The emulators don't check one.
+if (!USE_EMULATORS) initAppCheck(app);
 
 // Initialize Firebase Authentication and get a reference to the service
 const authPersistence = [
@@ -55,6 +82,11 @@ const auth: Auth = initializeAuth(app, {
   }),
   persistence: authPersistence,
 });
+if (USE_EMULATORS) {
+  connectAuthEmulator(auth, `http://${EMULATOR_HOST}:${EMULATOR_PORTS.auth}`, {
+    disableWarnings: true,
+  });
+}
 
 let authPersistenceDowngraded = false;
 
@@ -106,6 +138,7 @@ export async function withAuthPersistenceRetry<T>(
 
 import {
   clearIndexedDbPersistence,
+  connectFirestoreEmulator,
   initializeFirestore,
   memoryLocalCache,
   persistentLocalCache,
@@ -117,12 +150,17 @@ import {
 // Firestore keeps what members have read in IndexedDB, so the tournament list
 // and their registrations still load at the course with no reception. The
 // multi-tab manager shares one cache between open tabs. The SDK falls back to
-// memory by itself where IndexedDB is unavailable; tests always use memory.
+// memory by itself where IndexedDB is unavailable; tests and the emulators
+// always use memory, so data from an earlier run never shows up.
 const db: Firestore = initializeFirestore(app, {
-  localCache: import.meta.env.VITEST
-    ? memoryLocalCache()
-    : persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
+  localCache:
+    import.meta.env.VITEST || USE_EMULATORS
+      ? memoryLocalCache()
+      : persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
 });
+if (USE_EMULATORS) {
+  connectFirestoreEmulator(db, EMULATOR_HOST, EMULATOR_PORTS.firestore);
+}
 
 /**
  * Deletes the Firestore data saved on this device, so the next person on a
@@ -142,6 +180,10 @@ export async function clearOfflineData(): Promise<boolean> {
 
 const storage: FirebaseStorage = getStorage(app);
 const functions: Functions = getFunctions(app);
+if (USE_EMULATORS) {
+  connectStorageEmulator(storage, EMULATOR_HOST, EMULATOR_PORTS.storage);
+  connectFunctionsEmulator(functions, EMULATOR_HOST, EMULATOR_PORTS.functions);
+}
 
 // Firebase Analytics is gated behind explicit user consent.
 // We expose a lazy initializer so the app can enable analytics only after opt-in.

@@ -59,7 +59,8 @@ export function HomePopupTemplatePicker({
           <Modal.Body className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
             <ListBox
               aria-label="Templates"
-              selectionMode="single"
+              // A selectable row never fires onAction once something is selected.
+              selectionMode={isDesktop ? "single" : "none"}
               selectedKeys={[selectedId]}
               onSelectionChange={(keys) => {
                 const [key] = keys === "all" ? [] : [...keys];

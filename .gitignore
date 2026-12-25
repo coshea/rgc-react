@@ -32,3 +32,10 @@ dist-ssr
 functions/.env.ridgefield-golf-club
 
 .codegraph/*
+
+# Playwright and Firebase emulators
+test-results
+playwright-report
+firestore-debug.log
+firebase-debug.log
+ui-debug.log
