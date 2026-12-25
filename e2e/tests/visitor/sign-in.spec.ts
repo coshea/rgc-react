@@ -1,8 +1,8 @@
 import type { Page } from "@playwright/test";
 
-import { expect, test } from "../fixtures.ts";
-import { fullName, people, type Person } from "../people.ts";
-import { latestSignInLink } from "../seed.ts";
+import { expect, test } from "../../fixtures.ts";
+import { fullName, people, type Person } from "../../people.ts";
+import { latestSignInLink } from "../../seed.ts";
 
 async function expectSignedInAs(page: Page, person: Person) {
   await expect(

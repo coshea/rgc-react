@@ -1,5 +1,5 @@
-import { expect, expectNoSidewaysScroll, test } from "../fixtures.ts";
-import { people } from "../people.ts";
+import { expect, expectNoSidewaysScroll, test } from "../../fixtures.ts";
+import { people } from "../../people.ts";
 
 test("a member changes their phone number", async ({
   page,

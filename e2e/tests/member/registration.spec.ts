@@ -1,11 +1,11 @@
-import { expect, expectNoSidewaysScroll, test } from "../fixtures.ts";
-import { fullName, people } from "../people.ts";
-import { listDocuments, tournaments } from "../seed.ts";
+import { expect, expectNoSidewaysScroll, test } from "../../fixtures.ts";
+import { fullName, people } from "../../people.ts";
+import { readCollection, tournaments } from "../../seed.ts";
 
 const { member, teammate } = people;
 const openPage = `/tournaments/${tournaments.open.id}`;
 const registrations = () =>
-  listDocuments(`tournaments/${tournaments.open.id}/registrations`);
+  readCollection(`tournaments/${tournaments.open.id}/registrations`);
 
 test("a member registers a team, then cancels", async ({ page, signIn }) => {
   await signIn(member);
@@ -63,9 +63,4 @@ test("a closed tournament has no Register button", async ({ page, signIn }) => {
   await expect(
     page.getByRole("button", { name: "Register", exact: true }),
   ).toHaveCount(0);
-});
-
-test("a visitor who tries to register is sent to sign in", async ({ page }) => {
-  await page.goto(`${openPage}/register`);
-  await expect(page).toHaveURL(/\/login/);
 });

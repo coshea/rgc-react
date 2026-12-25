@@ -63,6 +63,7 @@ function utcMidnight(daysFromNow: number): Date {
 export const tournaments = {
   open: { id: "open-scramble", title: "Demo Two-Person Scramble" },
   closed: { id: "closed-classic", title: "Demo Closed Classic" },
+  finished: { id: "finished-open", title: "Demo Finished Open" },
 };
 
 function documents(): Record<string, Data> {
@@ -70,6 +71,8 @@ function documents(): Record<string, Data> {
   const docs: Record<string, Data> = {
     "config/membershipSettings": {
       registrationOpen: true,
+      fullMembershipPrice: 100,
+      handicapMembershipPrice: 50,
       automatedMemberEmailsEnabled: false,
     },
     [`tournaments/${tournaments.open.id}`]: {
@@ -93,6 +96,53 @@ function documents(): Record<string, Data> {
       registrationStart: new Date(now.getTime() - 20 * DAY),
       registrationEnd: new Date(now.getTime() - 1 * DAY),
     },
+    [`tournaments/${tournaments.finished.id}`]: {
+      title: tournaments.finished.title,
+      description: "Played earlier this year.",
+      date: new Date(Date.UTC(now.getUTCFullYear(), 0, 2)),
+      players: 1,
+      prizePool: 200,
+      tee: "Blue",
+      status: "Completed",
+      winnerGroups: [
+        {
+          id: "overall",
+          label: "Overall",
+          type: "overall",
+          order: 0,
+          winners: [
+            {
+              id: "first",
+              place: 1,
+              prizeAmount: 125,
+              competitors: [
+                {
+                  userId: people.teammate.uid,
+                  displayName: fullName(people.teammate),
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+    "championships/last-year": {
+      year: now.getUTCFullYear() - 1,
+      championshipType: "club-champion",
+      winnerNames: [fullName(people.board)],
+      winnerIds: [people.board.uid],
+      isHistorical: true,
+      createdAt: now,
+      updatedAt: now,
+    },
+    "findAGame/teammate-post": {
+      type: "needPlayers",
+      date: utcMidnight(5).toISOString().slice(0, 10),
+      time: "09:30",
+      openSpots: 2,
+      ownerId: people.teammate.uid,
+      createdAt: now,
+    },
     "memberPayments/payment-teammate": {
       userId: people.teammate.uid,
       year: now.getUTCFullYear(),
@@ -100,6 +150,7 @@ function documents(): Record<string, Data> {
       purpose: "dues",
       membershipType: "full",
       status: "confirmed",
+      method: "check",
       createdAt: now,
     },
     "blogPosts/welcome": {
@@ -179,11 +230,50 @@ export async function seed(): Promise<void> {
   ]);
 }
 
-/** Documents in a collection, read as the project owner. */
-export async function listDocuments(path: string): Promise<Data[]> {
+function fromFirestoreValue(value: Data): unknown {
+  const [type, raw] = Object.entries(value)[0];
+  if (type === "integerValue") return Number(raw);
+  if (type === "arrayValue") {
+    return ((raw as { values?: Data[] }).values ?? []).map(fromFirestoreValue);
+  }
+  if (type === "mapValue") {
+    return fromFields((raw as { fields?: Record<string, Data> }).fields);
+  }
+  return raw;
+}
+
+const fromFields = (fields: Record<string, Data> = {}): Data =>
+  Object.fromEntries(
+    Object.entries(fields).map(([key, value]) => [
+      key,
+      fromFirestoreValue(value),
+    ]),
+  );
+
+/** What a collection holds now, read as the project owner. */
+export async function readCollection(path: string): Promise<Data[]> {
   const root = `projects/${PROJECT}/databases/(default)/documents`;
-  const result = await call("GET", `${FIRESTORE}/v1/${root}/${path}`);
-  return (result.documents as Data[] | undefined) ?? [];
+  const result = await call(
+    "GET",
+    `${FIRESTORE}/v1/${root}/${path}?pageSize=300`,
+  );
+  const documents = (result.documents ?? []) as {
+    name: string;
+    fields?: Record<string, Data>;
+  }[];
+  return documents.map((d) => ({
+    ...fromFields(d.fields),
+    id: d.name.split("/").at(-1),
+  }));
+}
+
+/** One document's data now, or undefined if it doesn't exist. */
+export async function readDocument(path: string): Promise<Data | undefined> {
+  const [collection, id] = [
+    path.slice(0, path.lastIndexOf("/")),
+    path.slice(path.lastIndexOf("/") + 1),
+  ];
+  return (await readCollection(collection)).find((d) => d.id === id);
 }
 
 /** The latest sign-in link "emailed" to an address. */
