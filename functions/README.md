@@ -10,6 +10,8 @@ This directory contains Firebase Cloud Functions for RGC React.
   - PAYPAL_CLIENT_ID (string param)
   - PAYPAL_CLIENT_SECRET (secret)
   - PAYPAL_ENVIRONMENT (string param; PRODUCTION or SANDBOX)
+  - PAYPAL_MERCHANT_ID (string param; the club's PayPal merchant ID. While it is
+    empty, an order's payee isn't checked)
 
 ## HTTP Functions
 
@@ -34,6 +36,9 @@ This directory contains Firebase Cloud Functions for RGC React.
   - Shared helpers for CORS, auth, and safe PayPal mock support.
 - src/verifyAndRecordMembershipPayment.ts
   - Server-side PayPal verification and Firestore recording.
+- src/paypalOrderChecks.ts
+  - Checks an order's member, year, membership type, currency and payee before it
+    is captured or recorded.
 - src/firestoreMembership.ts
   - Firestore write helpers for membership and donation records.
 
@@ -44,6 +49,7 @@ This directory contains Firebase Cloud Functions for RGC React.
   - PAYPAL_MOCK_STATUS=COMPLETED
   - PAYPAL_MOCK_AMOUNT=100
   - PAYPAL_MOCK_CURRENCY=USD
+  - PAYPAL_MOCK_CUSTOM_ID=uid:year:full:renew (required for membership orders)
 
 ## Keeping This Updated
 

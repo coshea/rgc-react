@@ -82,6 +82,9 @@ jobs:
         run: |
           echo "PAYPAL_CLIENT_ID=${{ secrets.VITE_PAYPAL_CLIENT_ID }}" >> functions/.env
           echo "PAYPAL_ENVIRONMENT=${{ secrets.VITE_PAYPAL_ENVIRONMENT }}" >> functions/.env
+          # The club's PayPal merchant ID (a repository variable, not a secret).
+          # While it is empty, the payee of an order isn't checked.
+          echo "PAYPAL_MERCHANT_ID=${{ vars.PAYPAL_MERCHANT_ID }}" >> functions/.env
           # Functions report to the rgc-functions Sentry project. A DSN is not a
           # secret; it only allows sending events.
           echo "SENTRY_DSN=https://32d292c9243d768566cd5e355c81429e@o4510721156644864.ingest.us.sentry.io/4512255241027584" >> functions/.env

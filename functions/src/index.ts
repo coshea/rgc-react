@@ -17,6 +17,8 @@ import {
   PAYPAL_CLIENT_SECRET_NAME,
   PAYPAL_ENVIRONMENT,
   PAYPAL_ENVIRONMENT_NAME,
+  PAYPAL_MERCHANT_ID,
+  PAYPAL_MERCHANT_ID_NAME,
 } from "./paypalConfig";
 import { RESEND_API_KEY } from "./resendConfig";
 import {
@@ -125,6 +127,10 @@ export const verify_and_record_membership_payment = onRequest(
               env,
               clientId,
               clientSecret,
+              merchantId: resolveConfiguredValue(
+                PAYPAL_MERCHANT_ID_NAME,
+                PAYPAL_MERCHANT_ID.value(),
+              )?.trim(),
               ...(fetchImpl ? { fetchImpl } : {}),
             },
           },
@@ -343,6 +349,10 @@ export const verify_and_record_donation_payment = onRequest(
               env,
               clientId,
               clientSecret,
+              merchantId: resolveConfiguredValue(
+                PAYPAL_MERCHANT_ID_NAME,
+                PAYPAL_MERCHANT_ID.value(),
+              )?.trim(),
               ...(fetchImpl ? { fetchImpl } : {}),
             },
           },

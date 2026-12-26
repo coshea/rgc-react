@@ -5,6 +5,8 @@ export type PayPalOrderSummary = {
   status?: string;
   amount?: number;
   currency?: string;
+  customId?: string;
+  payeeMerchantId?: string;
 };
 
 export type PayPalTransactionInfo = {
@@ -74,10 +76,21 @@ export function parsePayPalOrderSummary(
 
   let amount: number | undefined;
   let currency: string | undefined;
+  let customId: string | undefined;
+  let payeeMerchantId: string | undefined;
 
   const purchaseUnits = order.purchase_units;
   if (Array.isArray(purchaseUnits) && purchaseUnits.length > 0) {
     const pu0 = purchaseUnits[0] as Record<string, unknown>;
+    customId = readString(pu0, "custom_id");
+    const payee = pu0.payee;
+    if (typeof payee === "object" && payee !== null) {
+      payeeMerchantId = readString(
+        payee as Record<string, unknown>,
+        "merchant_id",
+      );
+    }
+
     const amt = pu0.amount as Record<string, unknown> | undefined;
     if (amt && typeof amt === "object") {
       const value = amt.value;
@@ -119,6 +132,8 @@ export function parsePayPalOrderSummary(
     status,
     amount,
     currency,
+    ...(customId ? { customId } : {}),
+    ...(payeeMerchantId ? { payeeMerchantId } : {}),
   };
 }
 

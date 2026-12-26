@@ -86,6 +86,19 @@ async function resolveMembershipFee(
     : DEFAULT_HANDICAP_FEE;
 }
 
+/** A PayPal order is recorded once, for the member and payment it was made for. */
+function assertSameRecordedOrder(
+  recorded: Record<string, unknown> | undefined,
+  expected: Record<string, unknown>,
+): void {
+  const matches = Object.entries(expected).every(
+    ([key, value]) => recorded?.[key] === value,
+  );
+  if (!matches) {
+    throw new Error("PayPal order was already used for another payment");
+  }
+}
+
 export async function recordPayPalMembershipPayment(params: {
   db: AdminFirestore.Firestore;
   now: FirestoreWriteTime;
@@ -131,26 +144,35 @@ export async function recordPayPalMembershipPayment(params: {
       tx.get(userRef),
     ]);
 
+    // Already recorded: change nothing, so repeating a request can't move
+    // lastPaidYear back or undo an admin's correction or refund.
+    if (existingOrder.exists) {
+      assertSameRecordedOrder(existingOrder.data(), {
+        uid: payment.uid,
+        year: payment.year,
+        membershipType: payment.membershipType,
+      });
+      return true;
+    }
+
     const userDisplayName = resolveUserDisplayName(
       userSnap.exists
         ? (userSnap.data() as Record<string, unknown>)
         : undefined,
     );
 
-    if (!existingOrder.exists) {
-      tx.set(paypalOrderRef, {
-        uid: payment.uid,
-        year: payment.year,
-        membershipType: payment.membershipType,
-        purpose: payment.purpose,
-        amount: totalAmount,
-        membershipFee,
-        donationAmount,
-        currency: payment.currency ?? null,
-        paypalStatus: payment.paypalStatus ?? null,
-        createdAt: now,
-      });
-    }
+    tx.set(paypalOrderRef, {
+      uid: payment.uid,
+      year: payment.year,
+      membershipType: payment.membershipType,
+      purpose: payment.purpose,
+      amount: totalAmount,
+      membershipFee,
+      donationAmount,
+      currency: payment.currency ?? null,
+      paypalStatus: payment.paypalStatus ?? null,
+      createdAt: now,
+    });
 
     if (!existingMemberDues.exists) {
       tx.set(memberDuesRef, {
@@ -196,11 +218,7 @@ export async function recordPayPalMembershipPayment(params: {
       { merge: true },
     );
 
-    return (
-      existingOrder.exists &&
-      existingMemberDues.exists &&
-      (donationAmount <= 0 || existingMemberDonation.exists)
-    );
+    return false;
   });
 
   return { reused };
@@ -307,24 +325,31 @@ export async function recordPayPalDonationPayment(params: {
       tx.get(userRef),
     ]);
 
+    if (existingOrder.exists) {
+      assertSameRecordedOrder(existingOrder.data(), {
+        uid: payment.uid,
+        year: payment.year,
+        purpose: "donation",
+      });
+      return true;
+    }
+
     const userDisplayName = resolveUserDisplayName(
       userSnap.exists
         ? (userSnap.data() as Record<string, unknown>)
         : undefined,
     );
 
-    if (!existingOrder.exists) {
-      tx.set(paypalOrderRef, {
-        uid: payment.uid,
-        year: payment.year,
-        purpose: "donation",
-        amount: totalAmount,
-        donationAmount: totalAmount,
-        currency: payment.currency ?? null,
-        paypalStatus: payment.paypalStatus ?? null,
-        createdAt: now,
-      });
-    }
+    tx.set(paypalOrderRef, {
+      uid: payment.uid,
+      year: payment.year,
+      purpose: "donation",
+      amount: totalAmount,
+      donationAmount: totalAmount,
+      currency: payment.currency ?? null,
+      paypalStatus: payment.paypalStatus ?? null,
+      createdAt: now,
+    });
 
     if (!existingDonation.exists) {
       tx.set(memberDonationRef, {
@@ -342,7 +367,7 @@ export async function recordPayPalDonationPayment(params: {
       });
     }
 
-    return existingOrder.exists && existingDonation.exists;
+    return false;
   });
 
   return { reused };
