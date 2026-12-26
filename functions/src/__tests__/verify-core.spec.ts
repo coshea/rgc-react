@@ -1,6 +1,6 @@
 import type { firestore as AdminFirestore } from "firebase-admin";
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { verifyAndRecordDonationPayment } from "../verifyAndRecordDonationPayment";
 import { verifyAndRecordMembershipPayment } from "../verifyAndRecordMembershipPayment";
@@ -26,6 +26,14 @@ const recordPayPalMembershipPaymentMock = vi.mocked(
   recordPayPalMembershipPayment,
 );
 
+// Membership years are checked against today's date.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-03-08T00:00:00Z") });
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 describe("verifyAndRecordMembershipPayment", () => {
   beforeEach(() => {
     recordPayPalMembershipPaymentMock.mockReset();
@@ -47,7 +55,10 @@ describe("verifyAndRecordMembershipPayment", () => {
             id: "ORDER123",
             status: "CREATED",
             purchase_units: [
-              { amount: { currency_code: "USD", value: "100.00" } },
+              {
+                custom_id: "uid1:2026:full:renew",
+                amount: { currency_code: "USD", value: "100.00" },
+              },
             ],
           }),
           { status: 200, headers: { "content-type": "application/json" } },
@@ -105,7 +116,10 @@ describe("verifyAndRecordMembershipPayment", () => {
             id: "ORDER123",
             status: "COMPLETED",
             purchase_units: [
-              { amount: { currency_code: "USD", value: "100.00" } },
+              {
+                custom_id: "uid1:2026:full:renew",
+                amount: { currency_code: "USD", value: "100.00" },
+              },
             ],
           }),
           { status: 200, headers: { "content-type": "application/json" } },
@@ -183,7 +197,10 @@ describe("verifyAndRecordMembershipPayment", () => {
             id: "ORDER456",
             status: "COMPLETED",
             purchase_units: [
-              { amount: { currency_code: "USD", value: "150.00" } },
+              {
+                custom_id: "uid2:2026:full:new",
+                amount: { currency_code: "USD", value: "150.00" },
+              },
             ],
           }),
           { status: 200, headers: { "content-type": "application/json" } },
@@ -264,7 +281,10 @@ describe("verifyAndRecordMembershipPayment", () => {
             id: "ORDER123",
             status: "COMPLETED",
             purchase_units: [
-              { amount: { currency_code: "USD", value: "100.00" } },
+              {
+                custom_id: "uid1:2026:full:renew",
+                amount: { currency_code: "USD", value: "100.00" },
+              },
             ],
           }),
           { status: 200, headers: { "content-type": "application/json" } },
@@ -280,7 +300,10 @@ describe("verifyAndRecordMembershipPayment", () => {
             id: "ORDER123",
             status: "APPROVED",
             purchase_units: [
-              { amount: { currency_code: "USD", value: "100.00" } },
+              {
+                custom_id: "uid1:2026:full:renew",
+                amount: { currency_code: "USD", value: "100.00" },
+              },
             ],
           }),
           { status: 200, headers: { "content-type": "application/json" } },
@@ -445,5 +468,119 @@ describe("verifyAndRecordDonationPayment", () => {
       amount: 25,
       currency: "USD",
     });
+  });
+});
+
+describe("rejected orders", () => {
+  const calls: string[] = [];
+
+  /** PayPal holding one APPROVED order with the given purchase unit. */
+  function payPalWith(purchaseUnit: Record<string, unknown>, id = "ORDER1") {
+    calls.length = 0;
+    const fetchImpl: typeof fetch = async (url, init) => {
+      calls.push(`${init?.method} ${String(url)}`);
+      const body = String(url).includes("/oauth2/token")
+        ? { access_token: "token" }
+        : {
+            id,
+            status: String(url).endsWith("/capture") ? "COMPLETED" : "APPROVED",
+            purchase_units: [
+              {
+                amount: { currency_code: "USD", value: "85.00" },
+                custom_id: "uid1:2026:full:renew",
+                payee: { merchant_id: "CLUB" },
+                ...purchaseUnit,
+              },
+            ],
+          };
+      return new Response(JSON.stringify(body), { status: 200 });
+    };
+    return {
+      db: {} as unknown as AdminFirestore.Firestore,
+      now: new Date(),
+      paypal: {
+        env: "SANDBOX" as const,
+        clientId: "id",
+        clientSecret: "secret",
+        merchantId: "CLUB",
+        fetchImpl,
+      },
+    };
+  }
+
+  const renewal = {
+    orderId: "ORDER1",
+    year: 2026,
+    membershipType: "full" as const,
+    purpose: "renew" as const,
+  };
+
+  beforeEach(() => {
+    recordPayPalMembershipPaymentMock.mockReset();
+    recordPayPalMembershipPaymentMock.mockResolvedValue({ reused: false });
+    recordPayPalDonationPaymentMock.mockReset();
+    recordPayPalDonationPaymentMock.mockResolvedValue({ reused: false });
+  });
+
+  it("accepts the member's own order paid to the club", async () => {
+    const resp = await verifyAndRecordMembershipPayment({
+      uid: "uid1",
+      request: renewal,
+      deps: payPalWith({}),
+    });
+    expect(resp.ok).toBe(true);
+    expect(recordPayPalMembershipPaymentMock).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["another member's order", { custom_id: "uid2:2026:full:renew" }, {}],
+    ["an order for another year", { custom_id: "uid1:2025:full:renew" }, {}],
+    [
+      "a handicap order used for full",
+      { custom_id: "uid1:2026:handicap:handicap" },
+      {},
+    ],
+    ["an order without a membership label", { custom_id: undefined }, {}],
+    ["another currency", { amount: { currency_code: "JPY", value: "85" } }, {}],
+    ["an order paid to someone else", { payee: { merchant_id: "OTHER" } }, {}],
+    ["an order with no payee", { payee: undefined }, {}],
+    ["a far-off year", { custom_id: "uid1:2100:full:renew" }, { year: 2100 }],
+    ["a different order ID", {}, { orderId: "order1" }],
+  ])(
+    "rejects %s without charging or recording it",
+    async (_name, unit, req) => {
+      const deps = payPalWith(unit);
+      await expect(
+        verifyAndRecordMembershipPayment({
+          uid: "uid1",
+          request: { ...renewal, ...req },
+          deps,
+        }),
+      ).rejects.toThrow(/PayPal/);
+      expect(calls.some((c) => c.endsWith("/capture"))).toBe(false);
+      expect(recordPayPalMembershipPaymentMock).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ["a membership order", {}],
+    [
+      "another currency",
+      { custom_id: undefined, amount: { currency_code: "JPY", value: "85" } },
+    ],
+    [
+      "an order paid to someone else",
+      { custom_id: undefined, payee: { merchant_id: "OTHER" } },
+    ],
+  ])("rejects a donation from %s", async (_name, unit) => {
+    await expect(
+      verifyAndRecordDonationPayment({
+        uid: "uid1",
+        request: { orderId: "ORDER1", year: 2026 },
+        deps: payPalWith(unit),
+      }),
+    ).rejects.toThrow(/PayPal/);
+    expect(calls.some((c) => c.endsWith("/capture"))).toBe(false);
+    expect(recordPayPalDonationPaymentMock).not.toHaveBeenCalled();
   });
 });

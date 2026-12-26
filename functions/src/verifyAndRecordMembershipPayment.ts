@@ -11,6 +11,7 @@ import {
   fetchPayPalAccessToken,
   fetchPayPalOrder,
 } from "./paypal";
+import { assertMembershipOrder } from "./paypalOrderChecks";
 import { logger } from "./logger";
 import { recordPayPalMembershipPayment } from "./firestoreMembership";
 
@@ -21,6 +22,7 @@ export type VerifyDeps = {
     env: PayPalEnvironment;
     clientId: string;
     clientSecret: string;
+    merchantId?: string;
     fetchImpl?: typeof fetch;
   };
 };
@@ -69,6 +71,16 @@ export async function verifyAndRecordMembershipPayment(params: {
   if (!order.status) {
     throw new Error("PayPal order missing status");
   }
+
+  // Check before capturing, so an order we'd reject is never charged here.
+  assertMembershipOrder({
+    order,
+    orderId: request.orderId,
+    uid,
+    year: request.year,
+    membershipType: request.membershipType,
+    merchantId: deps.paypal.merchantId,
+  });
 
   if (order.status === "APPROVED") {
     logger.info("verifyAndRecordMembershipPayment: capturing approved order", {

@@ -118,9 +118,7 @@ export function resetConfiguredValueCacheForTests(): void {
 }
 
 export type FirestoreWriteTime =
-  | AdminFirestore.FieldValue
-  | AdminFirestore.Timestamp
-  | Date;
+  AdminFirestore.FieldValue | AdminFirestore.Timestamp | Date;
 
 export function getFirestoreWriteTime(): FirestoreWriteTime {
   const firestoreNamespace = admin.firestore as unknown as {
@@ -300,6 +298,8 @@ export function mockPayPalFetchFromEnv(): typeof fetch | null {
   const amountRaw = process.env.PAYPAL_MOCK_AMOUNT;
   const currency = process.env.PAYPAL_MOCK_CURRENCY ?? "USD";
 
+  const customId = process.env.PAYPAL_MOCK_CUSTOM_ID;
+
   const amount = amountRaw ? Number(amountRaw) : 100;
   const value = Number.isFinite(amount) ? amount.toFixed(2) : "100.00";
 
@@ -314,7 +314,9 @@ export function mockPayPalFetchFromEnv(): typeof fetch | null {
     if (u.includes("/v2/checkout/orders/")) {
       return new Response(
         JSON.stringify({
-          id: "MOCK_ORDER",
+          id: decodeURIComponent(
+            u.split("/v2/checkout/orders/")[1].split("/")[0],
+          ),
           status,
           purchase_units: [
             {
@@ -322,6 +324,7 @@ export function mockPayPalFetchFromEnv(): typeof fetch | null {
                 currency_code: currency,
                 value,
               },
+              ...(customId ? { custom_id: customId } : {}),
             },
           ],
         }),

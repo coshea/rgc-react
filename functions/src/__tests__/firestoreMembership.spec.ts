@@ -214,4 +214,83 @@ describe("firestoreMembership", () => {
       currency: "USD",
     });
   });
+
+  describe("an order that was already recorded", () => {
+    const membership = {
+      uid: "user1",
+      year: 2026,
+      membershipType: MEMBERSHIP_TYPES.FULL,
+      purpose: "renew" as const,
+      amount: 85,
+      currency: "USD",
+      paypalStatus: "COMPLETED",
+      orderId: "ORDER1",
+    };
+    const donation = {
+      uid: "user1",
+      year: 2026,
+      amount: 85,
+      currency: "USD",
+      paypalStatus: "COMPLETED",
+      orderId: "ORDER1",
+    };
+
+    function setup() {
+      const db = createFakeDb();
+      const firestore =
+        db as unknown as import("firebase-admin").firestore.Firestore;
+      return {
+        store: db.__store,
+        payDues: (change = {}) =>
+          recordPayPalMembershipPayment({
+            db: firestore,
+            now,
+            payment: { ...membership, ...change },
+          }),
+        donate: (change = {}) =>
+          recordPayPalDonationPayment({
+            db: firestore,
+            now,
+            payment: { ...donation, ...change },
+          }),
+      };
+    }
+
+    it.each([
+      ["another member", { uid: "user2" }],
+      ["another year", { year: 2027 }],
+      [
+        "another membership type",
+        { membershipType: MEMBERSHIP_TYPES.HANDICAP },
+      ],
+    ])("can't be used for %s", async (_name, change) => {
+      const { store, payDues } = setup();
+      await payDues();
+      const before = new Map(store);
+
+      await expect(payDues(change)).rejects.toThrow(/already used/);
+      expect(store).toEqual(before);
+    });
+
+    it("can't be both a donation and dues", async () => {
+      const first = setup();
+      await first.donate();
+      await expect(first.payDues()).rejects.toThrow(/already used/);
+      expect(first.store.has("users/user1")).toBe(false);
+
+      const second = setup();
+      await second.payDues();
+      await expect(second.donate()).rejects.toThrow(/already used/);
+    });
+
+    it("changes nothing when the same request is repeated", async () => {
+      const { store, payDues } = setup();
+      await payDues();
+      // An admin has since corrected the member's record.
+      store.set("users/user1", { lastPaidYear: 2025 });
+
+      expect(await payDues()).toEqual({ reused: true });
+      expect(store.get("users/user1")).toEqual({ lastPaidYear: 2025 });
+    });
+  });
 });

@@ -2,6 +2,7 @@ import * as admin from "firebase-admin";
 import { onRequest } from "firebase-functions/v2/https";
 
 import { fetchPayPalAccessToken, fetchPayPalTransactions } from "./paypal";
+import { parseMembershipCustomId } from "./paypalOrderChecks";
 import { verifyAndRecordMembershipPayment } from "./verifyAndRecordMembershipPayment";
 import { logger } from "./logger";
 import {
@@ -11,9 +12,10 @@ import {
   PAYPAL_CLIENT_SECRET_NAME,
   PAYPAL_ENVIRONMENT,
   PAYPAL_ENVIRONMENT_NAME,
+  PAYPAL_MERCHANT_ID,
+  PAYPAL_MERCHANT_ID_NAME,
 } from "./paypalConfig";
-import { MEMBERSHIP_TYPES } from "./types";
-import type { MembershipType, ReconcilePayPalOrdersResponse } from "./types";
+import type { ReconcilePayPalOrdersResponse } from "./types";
 import {
   AuthError,
   runWithCors,
@@ -24,37 +26,6 @@ import {
   resolveConfiguredValue,
 } from "./httpUtils";
 import { withSentry } from "./sentry";
-
-function parseMembershipCustomId(value: string): {
-  uid: string;
-  year: number;
-  membershipType: MembershipType;
-  purpose: "renew" | "handicap";
-} | null {
-  const parts = value.split(":").map((part) => part.trim());
-  if (parts.length < 4) return null;
-  const [uid, yearRaw, membershipTypeRaw, purposeRaw] = parts;
-  if (!uid) return null;
-  const year = Number(yearRaw);
-  if (!Number.isFinite(year)) return null;
-
-  const membershipType =
-    membershipTypeRaw === MEMBERSHIP_TYPES.FULL
-      ? MEMBERSHIP_TYPES.FULL
-      : membershipTypeRaw === MEMBERSHIP_TYPES.HANDICAP
-        ? MEMBERSHIP_TYPES.HANDICAP
-        : null;
-  if (!membershipType) return null;
-
-  if (purposeRaw !== "renew" && purposeRaw !== "handicap") return null;
-
-  return {
-    uid,
-    year,
-    membershipType,
-    purpose: purposeRaw,
-  };
-}
 
 async function requireAdminUser(uid: string): Promise<void> {
   const snap = await admin.firestore().collection("admin").doc(uid).get();
@@ -221,6 +192,10 @@ export const reconcile_paypal_membership_orders = onRequest(
                   env,
                   clientId,
                   clientSecret,
+                  merchantId: resolveConfiguredValue(
+                    PAYPAL_MERCHANT_ID_NAME,
+                    PAYPAL_MERCHANT_ID.value(),
+                  )?.trim(),
                   ...(fetchImpl ? { fetchImpl } : {}),
                 },
               },
