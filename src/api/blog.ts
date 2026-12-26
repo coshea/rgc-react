@@ -2,9 +2,9 @@
 // Following project conventions: components import from this module, not directly from firebase SDK.
 import { toDate } from "@/api/users";
 import { db } from "@/config/firebase";
+import { onLiveSnapshot } from "@/api/liveSnapshot";
 import {
   doc,
-  onSnapshot,
   collection,
   query,
   orderBy,
@@ -55,7 +55,7 @@ export function onBlogPost(
   error?: (error: FirestoreError) => void
 ) {
   const ref = doc(db, BLOG_COLLECTION, id);
-  return onSnapshot(ref, next, error);
+  return onLiveSnapshot(ref, next, error);
 }
 
 // Real-time listener for published blog posts (ordered by publishedAt desc, pinned first)
@@ -82,7 +82,7 @@ export function onPublishedBlogPosts(
       orderBy("publishedAt", "desc")
     );
   }
-  return onSnapshot(q, next, error);
+  return onLiveSnapshot(q, next, error);
 }
 
 // Real-time listener for all blog posts (admin view)
@@ -92,7 +92,7 @@ export function onAllBlogPosts(
 ) {
   const col = collection(db, BLOG_COLLECTION);
   const q = query(col, orderBy("updatedAt", "desc"));
-  return onSnapshot(q, next, error);
+  return onLiveSnapshot(q, next, error);
 }
 
 // Get published posts by category

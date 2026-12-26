@@ -2,6 +2,7 @@
 // Handles both historical championship records and modern tournament-based championships.
 
 import { db } from "@/config/firebase";
+import { onLiveSnapshot } from "@/api/liveSnapshot";
 import {
   collection,
   query,
@@ -14,7 +15,6 @@ import {
   updateDoc,
   deleteDoc,
   deleteField,
-  onSnapshot,
   serverTimestamp,
   FirestoreError,
   limit,
@@ -277,7 +277,7 @@ export function onHistoricalChampionships(
     orderBy("championshipType", "asc")
   );
 
-  return onSnapshot(
+  return onLiveSnapshot(
     q,
     (snap) => {
       const championships = snap.docs.map(

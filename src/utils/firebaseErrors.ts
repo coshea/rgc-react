@@ -1,5 +1,7 @@
 import * as Sentry from "@sentry/react";
 
+import { isAppCheckFailing } from "@/utils/appCheckRecovery";
+
 export type FirebaseAuthError = {
   code?: string;
   message?: string;
@@ -59,13 +61,18 @@ export function isFirestoreCacheFailure(error: unknown): boolean {
  * Error callback for Firestore listeners. Keeps the console message, and
  * reports permission-denied to Sentry: a denied listener means the client
  * subscribed to something the rules don't allow (e.g. before auth), which is
- * a bug rather than a transient network failure.
+ * a bug rather than a transient network failure. Firestore gives the same error
+ * when App Check failed, so those are tagged `app_check: failed`.
  */
 export function reportListenerError(listener: string, error: unknown): void {
   console.error(`Firestore listener "${listener}" failed`, error);
   if (extractFirebaseAuthError(error)?.code === "permission-denied") {
     Sentry.captureException(error, {
-      tags: { error_type: "firestore_listener_denied", listener },
+      tags: {
+        error_type: "firestore_listener_denied",
+        listener,
+        ...(isAppCheckFailing() && { app_check: "failed" }),
+      },
     });
   }
 }
@@ -79,7 +86,7 @@ const LISTENER_RETRY_DELAY_MS = 1000;
  * multi-tab offline cache) Firestore can still run the first listen with the
  * signed-out credentials and deny it, and a denied listener stays dead.
  *
- * `subscribe` must pass the given error callback to `onSnapshot`. Any other
+ * `subscribe` must pass the given error callback to `onLiveSnapshot`. Any other
  * error, or a denial that outlasts the retries, is reported with
  * `reportListenerError` and handed to `onFailure`. Returns the cleanup.
  */
@@ -101,7 +108,11 @@ export function subscribeWithAuthRetry(
         retries < LISTENER_AUTH_RETRIES
       ) {
         retries += 1;
-        retryTimer = setTimeout(start, LISTENER_RETRY_DELAY_MS * retries);
+        retryTimer = setTimeout(() => {
+          // Or it would start again as well when App Check recovers.
+          unsubscribe();
+          start();
+        }, LISTENER_RETRY_DELAY_MS * retries);
         return;
       }
       reportListenerError(listener, error);

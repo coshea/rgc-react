@@ -1,13 +1,13 @@
 import { useEffect, useCallback, useState } from "react";
 import * as Sentry from "@sentry/react";
 import { db } from "@/config/firebase";
+import { onLiveSnapshot } from "@/api/liveSnapshot";
 import {
   collection,
   query,
   where,
   orderBy,
   limit,
-  onSnapshot,
   doc,
   updateDoc,
   deleteDoc,
@@ -94,7 +94,7 @@ export function useNotifications(
     return subscribeWithAuthRetry(
       "notifications",
       (onError) =>
-        onSnapshot(
+        onLiveSnapshot(
           q,
           (snapshot) => {
             const docs = snapshot.docs.map((d) => ({

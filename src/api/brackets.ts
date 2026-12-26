@@ -4,12 +4,12 @@
  */
 
 import { db } from "@/config/firebase";
+import { onLiveSnapshot } from "@/api/liveSnapshot";
 import {
   deleteField,
   doc,
   getDoc,
   setDoc,
-  onSnapshot,
   serverTimestamp,
   writeBatch,
   type FirestoreError,
@@ -179,7 +179,7 @@ export function onBracket(
   next: (bracket: TournamentBracket | null) => void,
   onError?: (err: FirestoreError) => void,
 ) {
-  return onSnapshot(
+  return onLiveSnapshot(
     bracketRef(tournamentId),
     (snap) => {
       if (!snap.exists()) {
