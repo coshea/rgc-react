@@ -2,9 +2,9 @@
 // Components/hooks should import from this module instead of '@/config/firebase'.
 
 import { db } from "@/config/firebase";
+import { onLiveSnapshot } from "@/api/liveSnapshot";
 import {
   doc,
-  onSnapshot,
   collection,
   collectionGroup,
   type DocumentData,
@@ -18,7 +18,7 @@ export function onAdminDoc(
   next: (snap: DocumentSnapshot<DocumentData>) => void,
   error?: (error: FirestoreError) => void,
 ) {
-  return onSnapshot(doc(db, "admin", uid), next, error);
+  return onLiveSnapshot(doc(db, "admin", uid), next, error);
 }
 
 export function onUserDoc(
@@ -26,7 +26,7 @@ export function onUserDoc(
   next: (snap: DocumentSnapshot<DocumentData>) => void,
   error?: (error: FirestoreError) => void,
 ) {
-  return onSnapshot(doc(db, "users", uid), next, error);
+  return onLiveSnapshot(doc(db, "users", uid), next, error);
 }
 
 /**
@@ -37,7 +37,7 @@ export function onAllPushSubscriptions(
   next: (snap: QuerySnapshot<DocumentData>) => void,
   error?: (error: FirestoreError) => void,
 ) {
-  return onSnapshot(collectionGroup(db, "pushSubscriptions"), next, error);
+  return onLiveSnapshot(collectionGroup(db, "pushSubscriptions"), next, error);
 }
 
 /**
@@ -48,7 +48,7 @@ export function onAllFCMTokens(
   next: (snap: QuerySnapshot<DocumentData>) => void,
   error?: (error: FirestoreError) => void,
 ) {
-  return onSnapshot(collectionGroup(db, "fcmTokens"), next, error);
+  return onLiveSnapshot(collectionGroup(db, "fcmTokens"), next, error);
 }
 
 /**
@@ -64,5 +64,5 @@ export function onUsersCollection(
 ) {
   // Return all users - filtering for isMigrated will happen client-side
   // This is because Firestore inequality queries exclude documents without the field
-  return onSnapshot(collection(db, "users"), next, error);
+  return onLiveSnapshot(collection(db, "users"), next, error);
 }

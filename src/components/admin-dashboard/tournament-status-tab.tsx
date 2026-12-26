@@ -5,12 +5,12 @@ import { TournamentStatusCard } from "@/components/tournament-status-card";
 import { mapTournamentDoc } from "@/api/tournaments";
 import { type Tournament } from "@/types/tournament";
 import { db } from "@/config/firebase";
+import { onLiveSnapshot } from "@/api/liveSnapshot";
 import {
   collection,
   query,
   orderBy,
   where,
-  onSnapshot,
 } from "firebase/firestore";
 import { EmptyStateMessage } from "@/components/empty-state-message";
 
@@ -40,7 +40,7 @@ function useYearTournamentsRealtime(year: number) {
       where("date", "<", end),
       orderBy("date", "asc"),
     );
-    const unsub = onSnapshot(
+    const unsub = onLiveSnapshot(
       q,
       (snap) => {
         setTournaments(snap.docs.map(mapTournamentDoc));

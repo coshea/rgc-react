@@ -9,9 +9,9 @@ import { isFirestoreOfflineError } from "@/utils/firebaseErrors";
 // SDK usage consolidated per project conventions.
 
 import { db } from "@/config/firebase";
+import { onLiveSnapshot } from "@/api/liveSnapshot";
 import {
   doc,
-  onSnapshot,
   collection,
   collectionGroup,
   query,
@@ -37,7 +37,7 @@ export function onTournament(
   error?: (error: FirestoreError) => void,
 ) {
   const ref = doc(db, "tournaments", id);
-  return onSnapshot(ref, next, error);
+  return onLiveSnapshot(ref, next, error);
 }
 
 // Real-time listener for tournament registrations (ordered by registeredAt asc).
@@ -48,7 +48,7 @@ export function onTournamentRegistrations(
 ) {
   const col = collection(db, "tournaments", tournamentId, "registrations");
   const q = query(col, orderBy("registeredAt", "asc"));
-  return onSnapshot(q, next, error);
+  return onLiveSnapshot(q, next, error);
 }
 
 // Real-time listener for all tournaments ordered by date.
@@ -58,7 +58,7 @@ export function onAllTournaments(
 ) {
   const col = collection(db, "tournaments");
   const q = query(col, orderBy("date", "asc"));
-  return onSnapshot(q, next, error);
+  return onLiveSnapshot(q, next, error);
 }
 
 // Delete a tournament by id.
@@ -218,7 +218,7 @@ export function onLookingForTeam(
 ) {
   const col = collection(db, "tournaments", tournamentId, "lookingForTeam");
   const q = query(col, orderBy("createdAt", "asc"));
-  return onSnapshot(
+  return onLiveSnapshot(
     q,
     (snap) => {
       const posts: LookingForTeamPost[] = snap.docs.map((d) => {

@@ -1,4 +1,5 @@
 import { auth, db } from "@/config/firebase";
+import { onLiveSnapshot } from "@/api/liveSnapshot";
 import { isAdminUser } from "@/utils/admin";
 import type { FieldValue } from "firebase/firestore";
 
@@ -103,12 +104,12 @@ export async function onPostsForDate(
   next: (posts: FindAGamePost[]) => void,
   error?: (e: unknown) => void
 ) {
-  const { collection, onSnapshot, query, where, orderBy } = await import(
+  const { collection, query, where, orderBy } = await import(
     "firebase/firestore"
   );
   const col = collection(db, "findAGame");
   const q = query(col, where("date", "==", date), orderBy("createdAt", "desc"));
-  const unsub = onSnapshot(
+  const unsub = onLiveSnapshot(
     q,
     (snap) => {
       const rows: FindAGamePost[] = snap.docs.map((d) => {
@@ -136,7 +137,7 @@ export async function onFuturePosts(
   error?: (e: unknown) => void
 ) {
   const today = toYMD(new Date());
-  const { collection, onSnapshot, query, where, orderBy } = await import(
+  const { collection, query, where, orderBy } = await import(
     "firebase/firestore"
   );
   const col = collection(db, "findAGame");
@@ -146,7 +147,7 @@ export async function onFuturePosts(
     orderBy("date", "asc"),
     orderBy("createdAt", "desc")
   );
-  const unsub = onSnapshot(
+  const unsub = onLiveSnapshot(
     q,
     (snap) => {
       const rows: FindAGamePost[] = snap.docs.map((d) => {

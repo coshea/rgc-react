@@ -1,11 +1,11 @@
 import { db } from "@/config/firebase";
+import { onLiveSnapshot } from "@/api/liveSnapshot";
 import {
   addDoc,
   collection,
   deleteDoc,
   doc,
   getDocs,
-  onSnapshot,
   query,
   serverTimestamp,
   setDoc,
@@ -61,7 +61,7 @@ export function onSeasonAwardsByTournament(
 ) {
   const ref = collection(db, "seasonAwards");
   const q = query(ref, where("tournamentId", "==", tournamentId));
-  return onSnapshot(
+  return onLiveSnapshot(
     q,
     (snap) => {
       const items = snap.docs.map(mapSeasonAwardDoc);
@@ -79,7 +79,7 @@ export function onSeasonAwardsByYear(
 ) {
   const ref = collection(db, "seasonAwards");
   const q = query(ref, where("seasonYear", "==", seasonYear));
-  return onSnapshot(
+  return onLiveSnapshot(
     q,
     (snap) => {
       const items = snap.docs.map(mapSeasonAwardDoc);

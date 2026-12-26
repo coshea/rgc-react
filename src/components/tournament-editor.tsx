@@ -12,6 +12,7 @@ import {
 import type { WinnerGroup, WinnerPlace } from "@/types/winner";
 import { getStatus, parseToDate } from "@/utils/tournamentStatus";
 import { auth } from "@/config/firebase";
+import { onLiveSnapshot } from "@/api/liveSnapshot";
 import { User } from "@/api/users";
 import { isActiveFullMember } from "@/utils/membership";
 import type { Registration } from "@/components/registrations-list";
@@ -833,12 +834,12 @@ export const TournamentEditor: React.FC<TournamentEditorProps> = ({
       if (!tournamentId) return;
       setRegsLoading(true);
       try {
-        const { collection, onSnapshot, orderBy, query } =
+        const { collection, orderBy, query } =
           await import("firebase/firestore");
         const { db } = await import("@/config/firebase");
         // Users real-time
         const usersCol = collection(db, "users");
-        unsubUsers = onSnapshot(usersCol, (snap) => {
+        unsubUsers = onLiveSnapshot(usersCol, (snap) => {
           const list: User[] = snap.docs.map((d) => {
             const data = d.data() as unknown as Omit<User, "id">;
             return { id: d.id, ...data };
@@ -853,7 +854,7 @@ export const TournamentEditor: React.FC<TournamentEditorProps> = ({
           "registrations",
         );
         const qRegs = query(regsCol, orderBy("registeredAt", "asc"));
-        unsubRegs = onSnapshot(
+        unsubRegs = onLiveSnapshot(
           qRegs,
           (snap) => {
             const list = snap.docs.map((d) => {
@@ -890,12 +891,12 @@ export const TournamentEditor: React.FC<TournamentEditorProps> = ({
     let unsubTournaments: (() => void) | null = null;
     const loadTournaments = async () => {
       try {
-        const { collection, onSnapshot, orderBy, query } =
+        const { collection, orderBy, query } =
           await import("firebase/firestore");
         const { db } = await import("@/config/firebase");
         const tournamentsCol = collection(db, "tournaments");
         const q = query(tournamentsCol, orderBy("date", "desc"));
-        unsubTournaments = onSnapshot(q, (snap) => {
+        unsubTournaments = onLiveSnapshot(q, (snap) => {
           const list: Tournament[] = snap.docs.map((d) => {
             const data = d.data();
             return {

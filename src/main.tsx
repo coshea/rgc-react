@@ -12,6 +12,7 @@ import { Provider } from "./provider.tsx";
 import "@/styles/globals.css";
 import ScrollToTop from "@/components/scroll-to-top.tsx";
 import DefaultLayout from "@/layouts/default";
+import { onAppCheckRecovered } from "@/utils/appCheckRecovery";
 import { installFirestoreCacheRecovery } from "@/utils/firestoreCacheRecovery";
 import {
   CHUNK_RELOAD_GUARD_KEY,
@@ -27,6 +28,13 @@ import {
 // default ("online") would pause them and leave pages loading at the course.
 const queryClient = new QueryClient({
   defaultOptions: { queries: { networkMode: "offlineFirst" } },
+});
+
+// Reads refused while App Check was failing have used up their retries.
+onAppCheckRecovered(() => {
+  void queryClient.refetchQueries({
+    predicate: (query) => query.state.status === "error",
+  });
 });
 
 function registerAppServiceWorker(): void {

@@ -5,7 +5,6 @@ import {
   doc,
   getDoc,
   getDocs,
-  onSnapshot,
   runTransaction,
   serverTimestamp,
   type FirestoreError,
@@ -13,6 +12,7 @@ import {
 import { httpsCallable } from "firebase/functions";
 
 import { db, functions } from "@/config/firebase";
+import { onLiveSnapshot } from "@/api/liveSnapshot";
 import { isFirestoreOfflineError } from "@/utils/firebaseErrors";
 import {
   SEASON_WRAPPED_COLLECTION,
@@ -126,7 +126,7 @@ export function onWrappedMembers(
   next: (members: SeasonWrappedMember[]) => void,
   error: (error: FirestoreError) => void,
 ) {
-  return onSnapshot(
+  return onLiveSnapshot(
     collection(db, SEASON_WRAPPED_COLLECTION, String(year), SEASON_WRAPPED_MEMBERS),
     (snap) => next(snap.docs.map((d) => d.data() as SeasonWrappedMember)),
     error,
@@ -139,7 +139,7 @@ export function onWrappedGeneration(
   next: (docs: SeasonWrappedGeneration[]) => void,
   error: (error: FirestoreError) => void,
 ) {
-  return onSnapshot(
+  return onLiveSnapshot(
     collection(db, SEASON_WRAPPED_COLLECTION, String(year), SEASON_WRAPPED_GENERATION),
     (snap) => next(snap.docs.map((d) => d.data() as SeasonWrappedGeneration)),
     error,

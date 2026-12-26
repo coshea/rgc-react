@@ -2,12 +2,12 @@
 // Policies are admin-editable markdown documents for club rules and policies.
 
 import { db } from "@/config/firebase";
+import { onLiveSnapshot } from "@/api/liveSnapshot";
 import {
   doc,
   getDoc,
   setDoc,
   serverTimestamp,
-  onSnapshot,
   FirestoreError,
 } from "firebase/firestore";
 import { Policy, PolicyType } from "@/types/policy";
@@ -57,7 +57,7 @@ export function onPolicy(
 ) {
   const docRef = doc(db, POLICIES_COLLECTION, type);
 
-  return onSnapshot(
+  return onLiveSnapshot(
     docRef,
     (snap) => {
       if (snap.exists()) {

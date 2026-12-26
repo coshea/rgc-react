@@ -1,4 +1,5 @@
 import { db, auth } from "@/config/firebase";
+import { onLiveSnapshot } from "@/api/liveSnapshot";
 import {
   doc,
   setDoc,
@@ -12,7 +13,6 @@ import {
   where,
   orderBy,
   limit,
-  onSnapshot,
   Unsubscribe,
   writeBatch,
 } from "firebase/firestore";
@@ -530,7 +530,7 @@ export function subscribeMembershipSettings(
   onError?: (error: unknown) => void,
 ): Unsubscribe {
   const ref = doc(db, "config", "membershipSettings");
-  return onSnapshot(
+  return onLiveSnapshot(
     ref,
     (snap) => {
       if (!snap.exists()) {

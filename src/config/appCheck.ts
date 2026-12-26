@@ -1,9 +1,16 @@
 import type { FirebaseApp } from "firebase/app";
 import {
   initializeAppCheck,
+  onTokenChanged,
   ReCaptchaEnterpriseProvider,
+  type AppCheck,
   type AppCheckToken,
 } from "firebase/app-check";
+
+import {
+  markAppCheckFailed,
+  markAppCheckSucceeded,
+} from "@/utils/appCheckRecovery";
 
 // Firebase App Check: Google scores the visitor with reCAPTCHA Enterprise and
 // issues a short-lived token, which the SDK attaches to every Firestore,
@@ -14,11 +21,18 @@ import {
 const RECAPTCHA_SCRIPT_URL = "https://www.google.com/recaptcha/enterprise.js";
 const TOKEN_TIMEOUT_MS = 10_000;
 const RETRY_AFTER_FAILURE_MS = 30_000;
+const RETRY_AFTER_REJECTION_MS = 60_000;
+const MAX_RETRY_AFTER_REJECTION_MS = 15 * 60_000;
 
 /** Methods the SDK calls on a provider but leaves out of its public types. */
 type ProviderInternals = {
   initialize(app: FirebaseApp): void;
   getToken(isLimitedUse?: boolean): Promise<AppCheckToken>;
+};
+
+/** Set by the SDK after a failed token request; it blocks new ones until then. */
+type SdkThrottle = {
+  _throttleData: { httpStatus: number; allowRequestsAfter: number } | null;
 };
 
 const sdkProvider =
@@ -29,12 +43,19 @@ const sdkProvider =
  * content blocker, or no reception at the course), and every Firebase request
  * waits with it. This gives up instead, so requests go out without a valid
  * token and offline reads fall back to the cache straight away.
+ *
+ * When Google rejects a visitor (HTTP 403), the SDK refuses to ask again for a
+ * day, which locks a member out of everything that enforces App Check until
+ * they reload. A rejection can be a one-off (RGC-REACT-X), so this asks again
+ * after a minute, waiting twice as long each time, up to 15 minutes. The SDK's
+ * own token refresher makes the attempts.
  */
 export class FailFastRecaptchaProvider extends ReCaptchaEnterpriseProvider {
   private firebaseApp: FirebaseApp | null = null;
   private scriptError: Promise<never> | null = null;
   private scriptFailed = false;
   private retryAt = 0;
+  private rejections = 0;
 
   initialize(app: FirebaseApp): void {
     this.firebaseApp = app;
@@ -49,6 +70,8 @@ export class FailFastRecaptchaProvider extends ReCaptchaEnterpriseProvider {
       this.loadScript(this.firebaseApp);
     }
 
+    const throttle = (this as unknown as SdkThrottle)._throttleData;
+
     let timer: ReturnType<typeof setTimeout> | undefined;
     const timeout = new Promise<never>((_, reject) => {
       timer = setTimeout(() => {
@@ -58,14 +81,32 @@ export class FailFastRecaptchaProvider extends ReCaptchaEnterpriseProvider {
     });
 
     try {
-      return await Promise.race([
+      const token = await Promise.race([
         sdkProvider.getToken.call(this, isLimitedUse),
         timeout,
         ...(this.scriptError ? [this.scriptError] : []),
       ]);
+      this.rejections = 0;
+      return token;
     } finally {
       clearTimeout(timer);
+      this.shortenRejection(throttle);
     }
+  }
+
+  /** Replaces the SDK's one-day block, if this request has just set one. */
+  private shortenRejection(previous: SdkThrottle["_throttleData"]): void {
+    const throttle = (this as unknown as SdkThrottle)._throttleData;
+    if (!throttle || throttle === previous || throttle.httpStatus !== 403) {
+      return;
+    }
+    throttle.allowRequestsAfter =
+      Date.now() +
+      Math.min(
+        RETRY_AFTER_REJECTION_MS * 2 ** this.rejections,
+        MAX_RETRY_AFTER_REJECTION_MS,
+      );
+    this.rejections += 1;
   }
 
   private loadScript(app: FirebaseApp): void {
@@ -90,6 +131,14 @@ export class FailFastRecaptchaProvider extends ReCaptchaEnterpriseProvider {
   }
 }
 
+/** Lets refused listeners and queries start again when App Check recovers. */
+export function watchAppCheck(appCheck: AppCheck): () => void {
+  return onTokenChanged(appCheck, {
+    next: markAppCheckSucceeded,
+    error: markAppCheckFailed,
+  });
+}
+
 export function initAppCheck(app: FirebaseApp): void {
   if (import.meta.env.VITEST) return;
 
@@ -110,10 +159,11 @@ export function initAppCheck(app: FirebaseApp): void {
   }
 
   try {
-    initializeAppCheck(app, {
+    const appCheck = initializeAppCheck(app, {
       provider: new FailFastRecaptchaProvider(siteKey),
       isTokenAutoRefreshEnabled: true,
     });
+    watchAppCheck(appCheck);
   } catch (error) {
     // Never keep the site from starting over App Check.
     console.error("App Check failed to start:", error);
