@@ -12,7 +12,7 @@
 //      displays these itself; other browsers render them here.
 //   2. Legacy FCM data messages ({ data: { title, body, link, ... } }) for
 //      devices that have not yet migrated off their FCM token.
-const APP_SHELL_CACHE = "rgc-app-shell-v3";
+const APP_SHELL_CACHE = "rgc-app-shell-v4";
 const STATIC_ASSET_CACHE = "rgc-static-v3";
 // Each deploy adds new hashed bundles; keep the newest so the cache can't grow
 // without limit. Comfortably more than one build's worth of files.
@@ -21,8 +21,11 @@ const STATIC_ASSET_LIMIT = 250;
 // After this long, serve the saved app shell and let the network finish in
 // the background to refresh it.
 const NAVIGATION_TIMEOUT_MS = 4000;
-const APP_SHELL_URLS = [
-  "/",
+// The worker saves files with its own requests, whose headers differ from the
+// page's. Without this, a Vary header can hide a saved file from the page.
+const ASSET_MATCH = { ignoreVary: true };
+const APP_SHELL_URL = "/";
+const APP_ICON_URLS = [
   "/apple-touch-icon.png",
   "/pwa-192.png",
   "/pwa-512.png",
@@ -43,15 +46,67 @@ function isCacheableAssetRequest(request, url) {
   return url.pathname.startsWith("/assets/");
 }
 
-async function trimCache(cacheName, maxEntries) {
-  const cache = await caches.open(cacheName);
+function isHtml(response) {
+  return (response.headers.get("content-type") || "").includes("text/html");
+}
+
+/** The scripts and styles a page's HTML needs before it can show anything. */
+function findAssetPaths(html) {
+  return [...new Set(html.match(/\/assets\/[^"'\s?#<>]+/g) || [])];
+}
+
+/** Drops the oldest assets, but never the ones the saved page needs to open. */
+async function trimStaticAssets() {
+  const cache = await caches.open(STATIC_ASSET_CACHE);
   const keys = await cache.keys();
+  const excess = keys.length - STATIC_ASSET_LIMIT;
+  if (excess <= 0) return;
+
+  const shellCache = await caches.open(APP_SHELL_CACHE);
+  const shell = await shellCache.match(APP_SHELL_URL);
+  const needed = new Set(shell ? findAssetPaths(await shell.text()) : []);
   // Keys come back in insertion order, so the oldest go first.
   await Promise.all(
     keys
-      .slice(0, Math.max(0, keys.length - maxEntries))
+      .filter((key) => !needed.has(new URL(key.url).pathname))
+      .slice(0, excess)
       .map((key) => cache.delete(key)),
   );
+}
+
+/** Saves any of these build files that aren't saved yet; throws if one fails. */
+async function saveAssets(paths) {
+  const cache = await caches.open(STATIC_ASSET_CACHE);
+  await Promise.all(
+    paths.map(async (path) => {
+      const saved = await cache.match(path, ASSET_MATCH);
+      if (saved && !isHtml(saved)) return;
+      const response = await fetch(path);
+      // A file from an older deploy can come back as the home page's HTML.
+      if (!response.ok || isHtml(response)) {
+        throw new Error(`Could not save ${path}`);
+      }
+      await cache.put(path, response);
+    }),
+  );
+}
+
+/**
+ * Saves the app's HTML for offline use. Every route is served the same
+ * index.html, so one copy is enough. Its scripts and styles are saved first:
+ * HTML without them opens to a blank page, so if one fails the previous copy
+ * stays in place.
+ */
+async function saveAppShell(response) {
+  if (!response.ok || response.redirected || !isHtml(response)) return false;
+  const assets = findAssetPaths(await response.clone().text());
+  if (assets.length === 0) return false;
+
+  await saveAssets(assets);
+  const cache = await caches.open(APP_SHELL_CACHE);
+  await cache.put(APP_SHELL_URL, response);
+  await trimStaticAssets();
+  return true;
 }
 
 async function applyBadgeCount(count) {
@@ -73,20 +128,16 @@ async function applyBadgeCount(count) {
 }
 
 async function handleNavigationRequest(event) {
-  const { request } = event;
-  const cache = await caches.open(APP_SHELL_CACHE);
   const cachedShell = async () =>
-    (await cache.match(request)) || (await cache.match("/"));
+    (await caches.open(APP_SHELL_CACHE)).match(APP_SHELL_URL);
 
-  const network = fetch(request).then(async (response) => {
-    if (response.ok) {
-      await cache.put("/", response.clone());
-      await cache.put(request, response.clone());
-    }
-    return response;
-  });
-  // Keep the worker alive so a slow response still refreshes the cache.
-  event.waitUntil(network.catch(() => undefined));
+  const network = fetch(event.request);
+  // Keep the worker alive so a slow response still refreshes the saved copy.
+  event.waitUntil(
+    network
+      .then((response) => saveAppShell(response.clone()))
+      .catch(() => undefined),
+  );
 
   const timeout = new Promise((resolve) =>
     setTimeout(resolve, NAVIGATION_TIMEOUT_MS),
@@ -102,13 +153,13 @@ async function handleNavigationRequest(event) {
 async function handleStaticAssetRequest(event) {
   const { request } = event;
   const cache = await caches.open(STATIC_ASSET_CACHE);
-  const cachedResponse = await cache.match(request);
-  if (cachedResponse) return cachedResponse;
+  const cachedResponse = await cache.match(request, ASSET_MATCH);
+  if (cachedResponse && !isHtml(cachedResponse)) return cachedResponse;
 
   const response = await fetch(request);
-  if (response.ok) {
+  if (response.ok && !isHtml(response)) {
     await cache.put(request, response.clone());
-    event.waitUntil(trimCache(STATIC_ASSET_CACHE, STATIC_ASSET_LIMIT));
+    event.waitUntil(trimStaticAssets());
   }
   return response;
 }
@@ -248,18 +299,23 @@ async function handlePush(event) {
 // Lifecycle and event listeners
 // ---------------------------------------------------------------------------
 
+async function installAppShell() {
+  const response = await fetch(
+    new Request(APP_SHELL_URL, { cache: "reload" }),
+  );
+  if (!(await saveAppShell(response))) {
+    throw new Error("Could not save the app shell");
+  }
+  // The app opens without these, so they don't hold up the install.
+  const cache = await caches.open(APP_SHELL_CACHE);
+  await cache.addAll(APP_ICON_URLS).catch(() => undefined);
+}
+
 self.addEventListener("install", (event) => {
   self.skipWaiting();
-  event.waitUntil(
-    caches
-      .open(APP_SHELL_CACHE)
-      .then((cache) =>
-        cache.addAll(
-          APP_SHELL_URLS.map((url) => new Request(url, { cache: "reload" })),
-        ),
-      )
-      .catch(() => undefined),
-  );
+  // If this fails the browser keeps the previous worker and its saved pages,
+  // and tries again on the next visit.
+  event.waitUntil(installAppShell());
 });
 
 self.addEventListener("activate", (event) => {
@@ -283,6 +339,8 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(request.url);
   if (!isSameOrigin(url)) return;
+  // Firebase's own pages, such as the sign-in handler.
+  if (url.pathname.startsWith("/__/")) return;
 
   if (request.mode === "navigate") {
     event.respondWith(handleNavigationRequest(event));
@@ -301,6 +359,20 @@ self.addEventListener("message", (event) => {
     const count = Number(payload.count);
     if (!Number.isFinite(count)) return;
     event.waitUntil(applyBadgeCount(count));
+    return;
+  }
+
+  // Files the page loaded before this worker was in control (the first visit).
+  if (payload?.type === "SAVE_ASSETS") {
+    if (!Array.isArray(payload.paths)) return;
+    const paths = payload.paths.filter(
+      (path) => typeof path === "string" && path.startsWith("/assets/"),
+    );
+    event.waitUntil(
+      saveAssets(paths)
+        .then(trimStaticAssets)
+        .catch(() => undefined),
+    );
     return;
   }
 
