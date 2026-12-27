@@ -114,6 +114,23 @@ export type ContactMessageRequest = {
 
 export type ContactMessageResponse = { ok: true };
 
+export const SIGN_IN_CODE_LENGTH = 6;
+export const SIGN_IN_CODE_TTL_MINUTES = 10;
+/** How long to wait before asking for another code. */
+export const SIGN_IN_CODE_RESEND_SECONDS = 60;
+
+export type SignInCodeRequest = { email: string };
+export type SignInCodeResponse = { ok: true };
+export type VerifySignInCodeRequest = { email: string; code: string };
+export type VerifySignInCodeResponse = { token: string };
+
+/** Sent as `details.reason` when a code request or check is refused. */
+export type SignInCodeErrorReason =
+  | "too-soon"
+  | "too-many-codes"
+  | "wrong-code"
+  | "expired-code";
+
 /** Longest values `send_contact_message` accepts; the form uses them too. */
 export const CONTACT_MESSAGE_LIMITS = {
   name: 100,

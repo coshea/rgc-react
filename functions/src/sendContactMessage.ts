@@ -71,6 +71,7 @@ export function buildContactEmail({
 export function nextRateWindow(
   current: { windowStart?: unknown; count?: unknown } | undefined,
   now: number,
+  limit: number = CONTACT_MESSAGES_PER_HOUR,
 ): { windowStart: number; count: number } | null {
   const start = current?.windowStart;
   const count = current?.count;
@@ -81,7 +82,7 @@ export function nextRateWindow(
   ) {
     return { windowStart: now, count: 1 };
   }
-  if (count >= CONTACT_MESSAGES_PER_HOUR) return null;
+  if (count >= limit) return null;
   return { windowStart: start, count: count + 1 };
 }
 

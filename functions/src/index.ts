@@ -40,6 +40,7 @@ admin.initializeApp();
 
 export { dispatch_push_notification } from "./sendPushNotification";
 export { send_contact_message } from "./sendContactMessage";
+export { request_sign_in_code, verify_sign_in_code } from "./signInCode";
 export { send_notification } from "./sendNotificationCallable";
 export {
   notify_team_registration,

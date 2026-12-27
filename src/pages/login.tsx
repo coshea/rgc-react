@@ -26,28 +26,23 @@ import { consumePendingSignupProfile } from "@/utils/pendingSignupProfile";
 import { parseDisplayName } from "@/utils/profileCompletion";
 import { rememberReturnPath, takeReturnPath } from "@/utils/returnPath";
 import { RGCLogo } from "@/components/icons";
+import { EmailCodeSignIn } from "@/components/email-code-sign-in";
+import { isStandaloneApp } from "@/utils/pwa";
 
 const MAGIC_LINK_SENT_KEY = "magicLinkSent:login";
 const MAGIC_LINK_EMAIL_KEY = "magicLinkEmail:login";
-
-function isStandaloneMode(): boolean {
-  if (typeof window === "undefined") return false;
-  const standaloneMedia =
-    typeof window.matchMedia === "function" &&
-    window.matchMedia("(display-mode: standalone)").matches;
-  const iosStandalone =
-    (navigator as Navigator & { standalone?: boolean }).standalone === true;
-  return standaloneMedia || iosStandalone;
-}
 
 export default function LoginPage() {
   usePageTracking("Sign In");
   const [isVisible, setIsVisible] = React.useState(false);
   const [inlineError, setInlineError] = React.useState<string | null>(null);
-  const standalone = React.useMemo(() => isStandaloneMode(), []);
-  const [loginMode, setLoginMode] = React.useState<"magic-link" | "password">(
-    standalone ? "password" : "magic-link",
-  );
+  const standalone = React.useMemo(() => isStandaloneApp(), []);
+  // An emailed link opens in the browser, not the home screen app, so the app
+  // offers a code instead.
+  const emailMode = standalone ? "code" : "magic-link";
+  const [loginMode, setLoginMode] = React.useState<
+    "code" | "magic-link" | "password"
+  >(emailMode);
   const [linkSent, setLinkSent] = React.useState(false);
   const [linkSentEmail, setLinkSentEmail] = React.useState("");
   const handledMagicLink = useRef(false);
@@ -169,7 +164,8 @@ export default function LoginPage() {
           }
           navigate(siteConfig.pages.profile.link);
         } else {
-          const dest = takeReturnPath(state?.from) || siteConfig.pages.home.link;
+          const dest =
+            takeReturnPath(state?.from) || siteConfig.pages.home.link;
           navigate(dest);
         }
       } catch (error: unknown) {
@@ -310,7 +306,8 @@ export default function LoginPage() {
           try {
             await loginEmailAndPassword(email, password);
             // Navigate to original destination if provided, otherwise home
-            const dest = takeReturnPath(state?.from) || siteConfig.pages.home.link;
+            const dest =
+              takeReturnPath(state?.from) || siteConfig.pages.home.link;
             navigate(dest);
           } catch (error: unknown) {
             console.error("Email/Password Sign-In failed on LoginPage:", error);
@@ -535,17 +532,6 @@ export default function LoginPage() {
             ) : null}
           </div>
 
-          {standalone && (
-            <div className="rounded-xl border border-primary/30 bg-primary/5 px-4 py-3 text-xs leading-relaxed text-muted">
-              <span className="font-semibold text-foreground">
-                Home Screen app
-              </span>{" "}
-              — Google sign-in will open a browser tab and return you
-              automatically. Email magic links don&apos;t work from the Home
-              Screen app; use Google or email&nbsp;+&nbsp;password instead.
-            </div>
-          )}
-
           <div className="flex flex-col gap-2">
             {/* Google Sign-In Button */}
             <Button
@@ -569,131 +555,141 @@ export default function LoginPage() {
             <Separator className="flex-1" />
           </div>
 
-          <Form
-            className="flex flex-col gap-3"
-            validationBehavior="native"
-            onSubmit={handleSubmit}
-          >
-            <TextField
-              isRequired
-              name="email"
-              value={email}
-              onChange={(v) => setEmail(v)}
+          {loginMode === "code" ? (
+            <EmailCodeSignIn />
+          ) : (
+            <Form
+              className="flex flex-col gap-3"
+              validationBehavior="native"
+              onSubmit={handleSubmit}
             >
-              <Label>Email Address</Label>
-              <Input type="email" placeholder="Enter your email" />
-            </TextField>
-            {loginMode === "password" && (
-              <TextField name="password" isRequired className="w-full">
-                <Label>Password</Label>
-                <InputGroup>
-                  <InputGroup.Input
-                    placeholder="Enter your password"
-                    type={isVisible ? "text" : "password"}
-                    value={password}
-                    onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                      setPassword(e.target.value)
-                    }
-                  />
-                  <InputGroup.Suffix>
-                    <Button
-                      isIconOnly
-                      variant="ghost"
-                      size="sm"
-                      onPress={toggleVisibility}
-                      aria-label={isVisible ? "Hide password" : "Show password"}
-                      className="min-w-0 h-auto"
-                    >
-                      {isVisible ? (
-                        <Icon
-                          className="text-2xl text-muted"
-                          icon="solar:eye-closed-linear"
-                        />
-                      ) : (
-                        <Icon
-                          className="text-2xl text-muted"
-                          icon="solar:eye-bold"
-                        />
-                      )}
-                    </Button>
-                  </InputGroup.Suffix>
-                </InputGroup>
-                <FieldError />
-              </TextField>
-            )}
-
-            {loginMode === "password" ? (
-              <div className="flex w-full items-center justify-between px-1 py-2">
-                <Checkbox name="remember" id="remember-me">
-                  <Checkbox.Control>
-                    <Checkbox.Indicator />
-                  </Checkbox.Control>
-                  <Checkbox.Content>
-                    <Label htmlFor="remember-me">Remember me</Label>
-                  </Checkbox.Content>
-                </Checkbox>
-                <Link
-                  className="text-muted"
-                  onPress={handleForgotPassword}
-                  isDisabled={isForgotPasswordLoading || forgotPasswordCooldown}
-                >
-                  {isForgotPasswordLoading
-                    ? "Sending..."
-                    : forgotPasswordCooldown
-                      ? "Email sent"
-                      : "Forgot password?"}
-                </Link>
-              </div>
-            ) : (
-              <div className="flex w-full justify-end px-1 py-1">
-                <Link
-                  className="text-muted"
-                  onPress={handleForgotPassword}
-                  isDisabled={isForgotPasswordLoading || forgotPasswordCooldown}
-                >
-                  {isForgotPasswordLoading
-                    ? "Sending..."
-                    : forgotPasswordCooldown
-                      ? "Email sent"
-                      : "Forgot password?"}
-                </Link>
-              </div>
-            )}
-
-            <Button
-              className="w-full"
-              type="submit"
-              isDisabled={authLoading || isSubmitting}
-            >
-              {authLoading || isSubmitting
-                ? "Processing..."
-                : loginMode === "magic-link"
-                  ? "Send Sign-In Link"
-                  : "Sign In"}
-            </Button>
-          </Form>
-
-          {!standalone && (
-            <div className="flex flex-col items-center gap-2">
-              <Button
-                variant="ghost"
-                size="sm"
-                className="text-muted"
-                onPress={() => {
-                  const nextMode =
-                    loginMode === "magic-link" ? "password" : "magic-link";
-                  setLoginMode(nextMode);
-                  if (nextMode === "magic-link") {
-                    setPassword("");
-                  }
-                }}
+              <TextField
+                isRequired
+                name="email"
+                value={email}
+                onChange={(v) => setEmail(v)}
               >
-                {loginMode === "magic-link"
-                  ? "Sign in with password instead"
-                  : "Sign in with email link instead"}
+                <Label>Email Address</Label>
+                <Input type="email" placeholder="Enter your email" />
+              </TextField>
+              {loginMode === "password" && (
+                <TextField name="password" isRequired className="w-full">
+                  <Label>Password</Label>
+                  <InputGroup>
+                    <InputGroup.Input
+                      placeholder="Enter your password"
+                      type={isVisible ? "text" : "password"}
+                      value={password}
+                      onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                        setPassword(e.target.value)
+                      }
+                    />
+                    <InputGroup.Suffix>
+                      <Button
+                        isIconOnly
+                        variant="ghost"
+                        size="sm"
+                        onPress={toggleVisibility}
+                        aria-label={
+                          isVisible ? "Hide password" : "Show password"
+                        }
+                        className="min-w-0 h-auto"
+                      >
+                        {isVisible ? (
+                          <Icon
+                            className="text-2xl text-muted"
+                            icon="solar:eye-closed-linear"
+                          />
+                        ) : (
+                          <Icon
+                            className="text-2xl text-muted"
+                            icon="solar:eye-bold"
+                          />
+                        )}
+                      </Button>
+                    </InputGroup.Suffix>
+                  </InputGroup>
+                  <FieldError />
+                </TextField>
+              )}
+
+              {loginMode === "password" ? (
+                <div className="flex w-full items-center justify-between px-1 py-2">
+                  <Checkbox name="remember" id="remember-me">
+                    <Checkbox.Control>
+                      <Checkbox.Indicator />
+                    </Checkbox.Control>
+                    <Checkbox.Content>
+                      <Label htmlFor="remember-me">Remember me</Label>
+                    </Checkbox.Content>
+                  </Checkbox>
+                  <Link
+                    className="text-muted"
+                    onPress={handleForgotPassword}
+                    isDisabled={
+                      isForgotPasswordLoading || forgotPasswordCooldown
+                    }
+                  >
+                    {isForgotPasswordLoading
+                      ? "Sending..."
+                      : forgotPasswordCooldown
+                        ? "Email sent"
+                        : "Forgot password?"}
+                  </Link>
+                </div>
+              ) : (
+                <div className="flex w-full justify-end px-1 py-1">
+                  <Link
+                    className="text-muted"
+                    onPress={handleForgotPassword}
+                    isDisabled={
+                      isForgotPasswordLoading || forgotPasswordCooldown
+                    }
+                  >
+                    {isForgotPasswordLoading
+                      ? "Sending..."
+                      : forgotPasswordCooldown
+                        ? "Email sent"
+                        : "Forgot password?"}
+                  </Link>
+                </div>
+              )}
+
+              <Button
+                className="w-full"
+                type="submit"
+                isDisabled={authLoading || isSubmitting}
+              >
+                {authLoading || isSubmitting
+                  ? "Processing..."
+                  : loginMode === "magic-link"
+                    ? "Send Sign-In Link"
+                    : "Sign In"}
               </Button>
-            </div>
+            </Form>
           )}
+
+          <div className="flex flex-col items-center gap-2">
+            <Button
+              variant="ghost"
+              size="sm"
+              className="text-muted"
+              onPress={() => {
+                const nextMode =
+                  loginMode === "password" ? emailMode : "password";
+                setLoginMode(nextMode);
+                if (nextMode !== "password") {
+                  setPassword("");
+                }
+              }}
+            >
+              {loginMode !== "password"
+                ? "Sign in with password instead"
+                : standalone
+                  ? "Sign in with an emailed code instead"
+                  : "Sign in with email link instead"}
+            </Button>
+          </div>
           <p className="text-center text-sm">
             Need to create an account?&nbsp;
             <Link href={siteConfig.pages.signup.link}>Sign Up</Link>

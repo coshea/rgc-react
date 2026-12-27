@@ -34,6 +34,22 @@ const visitor = () => env.unauthenticatedContext().firestore();
 
 const { member, teammate, lapsed, unpaid, board, admin, oldFlag } = people;
 
+describe("sign-in codes", () => {
+  it.each([
+    ["the person signing in", member],
+    ["an admin", admin],
+  ])("are closed to %s", async (_label, person) => {
+    await assertFails(getDoc(doc(as(person), "signInCodes", "any")));
+    await assertFails(getDocs(collection(as(person), "signInCodes")));
+    await assertFails(setDoc(doc(as(person), "signInCodes", "any"), {}));
+  });
+
+  it("are closed to visitors", async () => {
+    await assertFails(getDoc(doc(visitor(), "signInCodes", "any")));
+    await assertFails(setDoc(doc(visitor(), "signInCodes", "any"), {}));
+  });
+});
+
 describe("member profiles", () => {
   it.each([
     ["a paid member", member],
