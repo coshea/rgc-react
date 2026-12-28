@@ -55,6 +55,9 @@ jobs:
             command: playwright test --project=phone
           - name: desktop
             command: playwright test --project=desktop
+          # Needs no emulators, but shares the other jobs' setup.
+          - name: offline
+            command: playwright test --config playwright.offline.config.ts
     name: e2e-${{ matrix.name }}
     steps:
       - uses: actions/checkout@v4

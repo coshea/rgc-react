@@ -103,6 +103,35 @@ export async function promptInstall(): Promise<
 }
 
 // ---------------------------------------------------------------------------
+// Offline files
+// ---------------------------------------------------------------------------
+
+/**
+ * Asks the service worker to save the build files this page has loaded. On a
+ * first visit they load before the worker is in control, so it never sees
+ * them, and the browser may drop its own copies at any time.
+ */
+export async function saveLoadedAssetsOffline(): Promise<void> {
+  if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) {
+    return;
+  }
+  const registration = await navigator.serviceWorker.ready;
+  const paths = performance
+    .getEntriesByType("resource")
+    .map((entry) => new URL(entry.name, window.location.origin))
+    .filter(
+      (url) =>
+        url.origin === window.location.origin &&
+        url.pathname.startsWith("/assets/"),
+    )
+    .map((url) => url.pathname);
+  registration.active?.postMessage({
+    type: "SAVE_ASSETS",
+    paths: [...new Set(paths)],
+  });
+}
+
+// ---------------------------------------------------------------------------
 // Update checks
 // ---------------------------------------------------------------------------
 
@@ -169,15 +198,21 @@ export async function checkForAppUpdate(
   return true;
 }
 
-/** Re-checks for updates when the app comes back to the front, and every so often. */
+/**
+ * Checks for updates now, when the app comes back to the front, and every so
+ * often. The check at launch matters because a slow connection can open the
+ * app from its saved copy.
+ */
 export function installAppUpdateChecks(
   registration?: ServiceWorkerRegistration,
 ): void {
   if (typeof document === "undefined") return;
 
-  let lastCheck = Date.now();
+  let lastCheck = -Infinity;
   const check = () => {
     if (document.visibilityState !== "visible") return;
+    // An offline launch shouldn't use up the check due once back online.
+    if (navigator.onLine === false) return;
     if (Date.now() - lastCheck < UPDATE_CHECK_MIN_INTERVAL_MS) return;
     lastCheck = Date.now();
     void checkForAppUpdate(registration);
@@ -186,6 +221,7 @@ export function installAppUpdateChecks(
   document.addEventListener("visibilitychange", check);
   window.addEventListener("online", check);
   window.setInterval(check, UPDATE_CHECK_POLL_MS);
+  check();
 }
 
 /** Test helper: resets module state between tests. */

@@ -26,6 +26,7 @@ import { NotificationPermissionPrompt } from "@/components/notification-permissi
 import { INSTALL_PROMPT_DISMISSED_KEY } from "@/hooks/useInstallPrompt";
 import {
   checkForAppUpdate,
+  installAppUpdateChecks,
   installInstallPromptCapture,
   resetPwaStateForTests,
 } from "@/utils/pwa";
@@ -179,6 +180,37 @@ describe("checkForAppUpdate", () => {
         action: expect.objectContaining({ label: "Refresh" }),
       }),
     );
+  });
+
+  it("checks at launch, not only after the app has been open a while", async () => {
+    vi.useFakeTimers();
+    try {
+      stubDeployedBuild("rgc-react@99.0.0+abc");
+      installAppUpdateChecks();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(addToastMock).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("checks on reconnecting after an offline launch", async () => {
+    vi.useFakeTimers();
+    const onLine = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    try {
+      stubDeployedBuild("rgc-react@99.0.0+abc");
+      installAppUpdateChecks();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(fetch).not.toHaveBeenCalled();
+
+      onLine.mockReturnValue(true);
+      window.dispatchEvent(new Event("online"));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(addToastMock).toHaveBeenCalledOnce();
+    } finally {
+      onLine.mockRestore();
+      vi.useRealTimers();
+    }
   });
 
   it("ignores a failed version check", async () => {

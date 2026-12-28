@@ -21,6 +21,7 @@ import {
 import {
   installAppUpdateChecks,
   installInstallPromptCapture,
+  saveLoadedAssetsOffline,
 } from "@/utils/pwa";
 
 // "offlineFirst" runs each query once even when the browser reports no
@@ -94,7 +95,8 @@ function registerAppServiceWorker(): void {
 /**
  * Loads the code for the pages members need at the course once the app is
  * idle, so the service worker has cached it before they lose reception.
- * Routes are otherwise only cached after a visit.
+ * Routes are otherwise only cached after a visit. Money List is left out on
+ * purpose: its season awards aren't saved, so offline totals could be wrong.
  */
 function warmOfflineRoutes(): void {
   if (import.meta.env.DEV || typeof window === "undefined") return;
@@ -103,10 +105,13 @@ function warmOfflineRoutes(): void {
     void Promise.all([
       import("@/pages/tournaments"),
       import("@/pages/tournament-detail"),
+      import("@/pages/profile"),
       import("@/pages/user-profile"),
-    ]).catch(() => {
-      // Best-effort; the routes still load normally when visited.
-    });
+    ])
+      .catch(() => {
+        // Best-effort; the routes still load normally when visited.
+      })
+      .then(saveLoadedAssetsOffline);
   };
 
   window.addEventListener(
