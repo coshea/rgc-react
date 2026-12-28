@@ -23,6 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       site: ${{ steps.files.outputs.site }}
+      functions: ${{ steps.files.outputs.functions }}
     steps:
       - name: Look for changes to the site or its rules
         id: files
@@ -36,6 +37,11 @@ jobs:
             echo "site=true" >> "$GITHUB_OUTPUT"
           else
             echo "site=false" >> "$GITHUB_OUTPUT"
+          fi
+          if grep -qE '^(functions/|firebase\.json$|\.github/workflows/e2e\.yml$)' <<< "$files"; then
+            echo "functions=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "functions=false" >> "$GITHUB_OUTPUT"
           fi
 
   e2e:
@@ -94,3 +100,33 @@ jobs:
           name: playwright-report-${{ matrix.name }}
           path: playwright-report
           retention-days: 7
+
+  # Real functions against the Auth and Firestore emulators. Separate from the
+  # jobs above because it installs only the functions package.
+  functions:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.functions != 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    name: e2e-functions
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Install npm 12 and the Firebase CLI
+        run: npm install -g npm@12 "firebase-tools@$FIREBASE_TOOLS_VERSION"
+      - name: Install function dependencies
+        working-directory: ./functions
+        run: npm ci
+      - name: Cache the emulators
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/firebase/emulators
+          key: firebase-emulators-${{ env.FIREBASE_TOOLS_VERSION }}
+      - name: Run the functions against the emulators
+        run: npm run test:functions:emulator

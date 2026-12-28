@@ -26,6 +26,7 @@ import {
   sendSignInLinkToEmail,
   isSignInWithEmailLink,
   signInWithEmailLink,
+  signInWithCustomToken,
   sendPasswordResetEmail,
   UserCredential,
 } from "firebase/auth";
@@ -111,6 +112,7 @@ interface AuthContextType {
   ) => Promise<UserCredential>;
   sendLoginLink: (email: string) => Promise<void>;
   signInWithLink: (email: string, href: string) => Promise<UserCredential>;
+  signInWithCode: (email: string, code: string) => Promise<void>;
   signInWithGoogle: () => Promise<UserCredential | void>;
   resetPassword: (email: string) => Promise<void>;
   logout: () => Promise<void>;
@@ -395,6 +397,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  /** Signs in with the 6-digit code from `requestSignInCode()`. */
+  const signInWithCode = async (email: string, code: string) => {
+    setError(null);
+    try {
+      const { verifySignInCode } = await import("@/api/signInCode");
+      const token = await verifySignInCode(email, code);
+      await withAuthPersistenceRetry(() => signInWithCustomToken(auth, token));
+    } catch (err) {
+      setError(err as Error);
+      throw err;
+    }
+  };
+
   const resetPassword = async (email: string) => {
     setLoading(true);
     setError(null);
@@ -481,6 +496,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     signupEmailAndPassword,
     sendLoginLink,
     signInWithLink,
+    signInWithCode,
     signInWithGoogle,
     resetPassword,
     logout,
