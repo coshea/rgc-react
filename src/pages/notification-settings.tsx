@@ -16,7 +16,8 @@ import {
 import { addToast } from "@/providers/toast";
 import BackButton from "@/components/back-button";
 import { usePageTracking } from "@/hooks/usePageTracking";
-import { isIosDevice, isStandaloneApp } from "@/utils/pwa";
+import { useInstallMode } from "@/hooks/useInstallPrompt";
+import { isIosDevice, isStandaloneApp, promptInstall } from "@/utils/pwa";
 
 export default function NotificationSettingsPage() {
   usePageTracking("Notification Settings");
@@ -27,6 +28,8 @@ export default function NotificationSettingsPage() {
   );
   const showIosNotificationHelp = isIosDevice();
   const iosStandalone = isStandaloneApp();
+  // iPhones have no install button; the setup steps below cover them.
+  const canInstall = useInstallMode() === "native";
 
   // Track browser-level push permission state
   const [pushPermission, setPushPermission] =
@@ -108,6 +111,32 @@ export default function NotificationSettingsPage() {
           </p>
         </Card.Header>
         <Card.Content className="overflow-visible">
+          {canInstall && (
+            <div className="mb-1 flex items-center justify-between gap-3 py-2">
+              <div className="flex items-center gap-3">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent/10">
+                  <Icon
+                    icon="lucide:smartphone"
+                    className="text-xl text-accent"
+                  />
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-foreground">
+                    Get the RGC app
+                  </p>
+                  <p className="text-xs text-muted">
+                    Open the club site in one tap, like any other app.
+                  </p>
+                </div>
+              </div>
+              <Button
+                className="min-h-11 shrink-0"
+                onPress={() => void promptInstall()}
+              >
+                Install
+              </Button>
+            </div>
+          )}
           {showIosNotificationHelp && pushPermission !== "granted" && (
             <div
               role="note"

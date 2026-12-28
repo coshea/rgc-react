@@ -42,6 +42,21 @@ function saveDismissed() {
   }
 }
 
+/**
+ * How this browser can install the app; null when it's already installed or
+ * can't be. Ignores "Not now", which only hides the floating card.
+ */
+export function useInstallMode(): InstallMode | null {
+  const canPrompt = useSyncExternalStore(
+    subscribeInstallPrompt,
+    getCanPromptInstall,
+    () => false,
+  );
+  if (isStandaloneApp()) return null;
+  if (canPrompt) return "native";
+  return isIosDevice() ? "ios" : null;
+}
+
 export interface UseInstallPromptReturn {
   /** null when the app is installed, can't be installed, or was snoozed. */
   mode: InstallMode | null;
@@ -52,20 +67,16 @@ export interface UseInstallPromptReturn {
 }
 
 export function useInstallPrompt(): UseInstallPromptReturn {
-  const canPrompt = useSyncExternalStore(
-    subscribeInstallPrompt,
-    getCanPromptInstall,
-    () => false,
-  );
+  const installMode = useInstallMode();
   const [dismissed, setDismissed] = useState(readDismissed);
 
   const dismiss = useCallback(() => {
     saveDismissed();
     setDismissed(true);
     trackEvent(AnalyticsEvent.PWA_INSTALL_DISMISSED, {
-      method: canPrompt ? "native" : "ios_instructions",
+      method: installMode === "native" ? "native" : "ios_instructions",
     });
-  }, [canPrompt]);
+  }, [installMode]);
 
   const install = useCallback(async () => {
     const outcome = await promptInstall();
@@ -76,11 +87,5 @@ export function useInstallPrompt(): UseInstallPromptReturn {
     }
   }, []);
 
-  let mode: InstallMode | null = null;
-  if (!dismissed && !isStandaloneApp()) {
-    if (canPrompt) mode = "native";
-    else if (isIosDevice()) mode = "ios";
-  }
-
-  return { mode, install, dismiss };
+  return { mode: dismissed ? null : installMode, install, dismiss };
 }

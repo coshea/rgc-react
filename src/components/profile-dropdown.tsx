@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Button, Dropdown, Header, Separator } from "@heroui/react";
 import { Icon } from "@iconify/react";
 import { UserAvatar } from "@/components/avatar";
@@ -10,13 +11,18 @@ import {
 import { buildCurrentUserAvatar } from "@/utils/currentUserProfile";
 import { ThemeSwitch } from "./theme-switch";
 import { NotificationBell } from "./notification-bell";
+import { InstallStepsModal } from "./install-steps-modal";
 import { siteConfig } from "@/config/site";
+import { useInstallMode } from "@/hooks/useInstallPrompt";
+import { promptInstall } from "@/utils/pwa";
 
 export const ProfileDropdown = () => {
   const { user, logout } = useAuth();
   const { userProfile, isPending } = useUserProfile();
   const { isAdmin } = useAdminFlag(user);
   const { isBoardMember } = useBoardMemberFlag(user);
+  const installMode = useInstallMode();
+  const [showInstallSteps, setShowInstallSteps] = useState(false);
   const avatarUser = buildCurrentUserAvatar(user, userProfile, {
     allowAuthPhotoFallback: !isPending,
   });
@@ -103,6 +109,25 @@ export const ProfileDropdown = () => {
               </div>
             </Dropdown.Item>
 
+            {installMode && (
+              <Dropdown.Item
+                id="get-app"
+                textValue="Get the App"
+                onPress={() => {
+                  if (installMode === "native") void promptInstall();
+                  else setShowInstallSteps(true);
+                }}
+              >
+                <span className="flex items-center gap-2">
+                  <Icon
+                    icon="lucide:smartphone"
+                    className="text-base text-muted"
+                  />
+                  <span>Get the App</span>
+                </span>
+              </Dropdown.Item>
+            )}
+
             {(isAdmin || isBoardMember) && (
               <>
                 <Separator />
@@ -144,6 +169,10 @@ export const ProfileDropdown = () => {
           </Dropdown.Menu>
         </Dropdown.Popover>
       </Dropdown>
+      <InstallStepsModal
+        isOpen={showInstallSteps}
+        onOpenChange={setShowInstallSteps}
+      />
     </>
   );
 };
