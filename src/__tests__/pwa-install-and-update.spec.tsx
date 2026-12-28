@@ -7,7 +7,13 @@ import {
   it,
   vi,
 } from "vitest";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+} from "@testing-library/react";
 import "@testing-library/jest-dom";
 
 const { addToastMock, trackEventMock } = vi.hoisted(() => ({
@@ -23,7 +29,10 @@ vi.mock("@/utils/analytics", async (importOriginal) => {
 
 import { InstallAppPrompt } from "@/components/install-app-prompt";
 import { NotificationPermissionPrompt } from "@/components/notification-permission-prompt";
-import { INSTALL_PROMPT_DISMISSED_KEY } from "@/hooks/useInstallPrompt";
+import {
+  INSTALL_PROMPT_DISMISSED_KEY,
+  useInstallMode,
+} from "@/hooks/useInstallPrompt";
 import {
   checkForAppUpdate,
   installAppUpdateChecks,
@@ -133,6 +142,39 @@ describe("InstallAppPrompt", () => {
         configurable: true,
       });
     }
+  });
+});
+
+describe("useInstallMode (Get the App in the menu and settings)", () => {
+  beforeEach(() => {
+    resetPwaStateForTests();
+    window.localStorage.clear();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("stays available after Not now on the card", () => {
+    const { result } = renderHook(() => useInstallMode());
+    expect(result.current).toBeNull();
+
+    render(<InstallAppPrompt />);
+    fireBeforeInstallPrompt("dismissed");
+    fireEvent.click(screen.getByRole("button", { name: /not now/i }));
+
+    expect(screen.queryByText(/get the rgc app/i)).not.toBeInTheDocument();
+    expect(result.current).toBe("native");
+  });
+
+  it("offers iPhone steps in Safari but nothing inside the installed app", () => {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(IPHONE_UA);
+    expect(renderHook(() => useInstallMode()).result.current).toBe("ios");
+
+    vi.spyOn(window, "matchMedia").mockReturnValue({
+      matches: true,
+    } as MediaQueryList);
+    expect(renderHook(() => useInstallMode()).result.current).toBeNull();
   });
 });
 

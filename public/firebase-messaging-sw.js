@@ -33,6 +33,9 @@ const APP_ICON_URLS = [
 ];
 const DEFAULT_TITLE = "Ridgefield Golf Club";
 const DEFAULT_ICON = "/rgc_fav.png";
+// The small icon in Android's status bar. Android uses only its transparency
+// and picks the color itself, so it must be one color on a clear background.
+const STATUS_BAR_ICON = "/notification-badge.png";
 
 function isSameOrigin(url) {
   return url.origin === self.location.origin;
@@ -286,6 +289,7 @@ async function handlePush(event) {
   await self.registration.showNotification(message.title, {
     body: message.body,
     icon: DEFAULT_ICON,
+    badge: STATUS_BAR_ICON,
     tag: message.tag,
     data: message.data,
   });
