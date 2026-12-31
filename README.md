@@ -24,7 +24,7 @@ This is a full-featured club management system that serves both public visitors 
 - Blog and news system with markdown support
 - Historical championship records and money list
 - Tournament schedule with weather integration
-- Contact forms with EmailJS integration
+- Contact form, sent through a Cloud Function
 
 ### Member Features
 
@@ -54,7 +54,6 @@ This is a full-featured club management system that serves both public visitors 
 - **React Router v7** for client-side routing with protected routes
 - **TanStack Query** (React Query) for server state management, caching, and optimistic updates
 - **PayPal SDK** for payment processing
-- **EmailJS** for contact form submissions
 
 ### Backend & Infrastructure
 
@@ -62,6 +61,7 @@ This is a full-featured club management system that serves both public visitors 
 - **Cloud Firestore** for real-time NoSQL database with security rules
 - **Firebase Storage** for avatar and asset uploads
 - **Firebase Cloud Functions** (Node.js) for payment verification and webhook handling
+- **Resend** for email, including contact form messages
 - **Firebase Hosting** for CDN-backed static site delivery
 - **Sentry** for error tracking and performance monitoring
 
