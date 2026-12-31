@@ -78,3 +78,20 @@ it("asks less and less often while it keeps being rejected", async () => {
   expect(requests).toBeGreaterThanOrEqual(5);
   expect(requests).toBeLessThanOrEqual(8);
 });
+
+it("recovers from a rejection that arrives after the timeout", async () => {
+  // A laptop waking up: the provider gives up at 10 seconds, then Google's
+  // answer comes in and the SDK blocks new requests for a day.
+  fetchMock.mockImplementation(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 12_000));
+    return rejected();
+  });
+  await vi.advanceTimersByTimeAsync(13_000);
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  expect(isAppCheckFailing()).toBe(true);
+
+  fetchMock.mockImplementation(accepted);
+  await vi.advanceTimersByTimeAsync(5 * MINUTE);
+  expect(isAppCheckFailing()).toBe(false);
+  await expect(getToken(appCheck)).resolves.toEqual({ token: "a.b.c" });
+});
