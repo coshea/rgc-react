@@ -109,6 +109,7 @@ function renderProfile(path = "/profile/pat") {
 beforeEach(() => {
   authState.user = { uid: "viewer" };
   registrationsState.isError = false;
+  registrationsState.data = [];
   registrationsState.refetch = vi.fn();
 });
 
@@ -151,6 +152,34 @@ describe("UserProfilePage", () => {
       screen.getByRole("region", { name: "2001 wins" }),
     ).toBeInTheDocument();
   });
+
+  it.each([
+    [true, "Waitlisted", "Registered"],
+    [false, "Registered", "Waitlisted"],
+  ])(
+    "labels an upcoming team with waitlisted=%s as %s",
+    (isWaitlisted, shown, hidden) => {
+      registrationsState.data = [
+        {
+          registration: {
+            id: "r1",
+            ownerId: "pat",
+            team: [{ id: "pat", displayName: "Pat Morgan" }],
+          },
+          tournament: {
+            firestoreId: "t1",
+            title: "Fall Classic",
+            date: new Date("2099-10-18T00:00:00Z"),
+            players: 1,
+          },
+          isWaitlisted,
+        },
+      ];
+      renderProfile("/profile/pat?tab=upcoming");
+      expect(screen.getByText(shown)).toBeInTheDocument();
+      expect(screen.queryByText(hidden)).not.toBeInTheDocument();
+    },
+  );
 
   it("offers a retry when registrations fail to load", () => {
     registrationsState.isError = true;
