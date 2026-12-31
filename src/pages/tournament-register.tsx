@@ -644,6 +644,16 @@ const TournamentRegister: React.FC = () => {
 
   const handleConfirmCancel = async () => {
     if (!registrationId || !tournament?.firestoreId) return;
+    if (!isRegistrationOpen(tournament)) {
+      setConfirmOpen(false);
+      addToast({
+        title: "Closed",
+        description:
+          "Registration has closed. Contact the club to cancel your registration.",
+        color: "danger",
+      });
+      return;
+    }
     setDeleting(true);
     try {
       const api = await import("@/api/tournaments");

@@ -56,6 +56,7 @@ export class FailFastRecaptchaProvider extends ReCaptchaEnterpriseProvider {
   private scriptFailed = false;
   private retryAt = 0;
   private rejections = 0;
+  private shortened: SdkThrottle["_throttleData"] = null;
 
   initialize(app: FirebaseApp): void {
     this.firebaseApp = app;
@@ -70,8 +71,6 @@ export class FailFastRecaptchaProvider extends ReCaptchaEnterpriseProvider {
       this.loadScript(this.firebaseApp);
     }
 
-    const throttle = (this as unknown as SdkThrottle)._throttleData;
-
     let timer: ReturnType<typeof setTimeout> | undefined;
     const timeout = new Promise<never>((_, reject) => {
       timer = setTimeout(() => {
@@ -81,25 +80,41 @@ export class FailFastRecaptchaProvider extends ReCaptchaEnterpriseProvider {
     });
 
     try {
-      const token = await Promise.race([
-        sdkProvider.getToken.call(this, isLimitedUse),
+      return await Promise.race([
+        this.requestToken(isLimitedUse),
         timeout,
         ...(this.scriptError ? [this.scriptError] : []),
       ]);
-      this.rejections = 0;
-      return token;
     } finally {
       clearTimeout(timer);
-      this.shortenRejection(throttle);
     }
   }
 
-  /** Replaces the SDK's one-day block, if this request has just set one. */
-  private shortenRejection(previous: SdkThrottle["_throttleData"]): void {
+  /**
+   * Runs to the end even when `getToken` has stopped waiting, because the SDK
+   * sets its one-day block whenever the rejection arrives.
+   */
+  private async requestToken(isLimitedUse?: boolean): Promise<AppCheckToken> {
+    try {
+      const token = await sdkProvider.getToken.call(this, isLimitedUse);
+      this.rejections = 0;
+      return token;
+    } finally {
+      this.shortenRejection();
+    }
+  }
+
+  /** Replaces the SDK's one-day block, once for each rejection. */
+  private shortenRejection(): void {
     const throttle = (this as unknown as SdkThrottle)._throttleData;
-    if (!throttle || throttle === previous || throttle.httpStatus !== 403) {
+    if (
+      !throttle ||
+      throttle === this.shortened ||
+      throttle.httpStatus !== 403
+    ) {
       return;
     }
+    this.shortened = throttle;
     throttle.allowRequestsAfter =
       Date.now() +
       Math.min(

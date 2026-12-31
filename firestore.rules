@@ -307,8 +307,16 @@ service cloud.firestore {
           );
         }
 
+        // Teams are ordered by registeredAt, which decides who is waitlisted
+        // when the tournament has maxTeams, so members can't choose or change it.
+        function registeredAtUnchanged() {
+          return request.resource.data.get('registeredAt', null)
+            == resource.data.get('registeredAt', null);
+        }
+
         // Create:
-        // - Normal users: must be owner (ownerId == auth.uid) AND registrationOpen == true.
+        // - Normal users: must be owner (ownerId == auth.uid) while registration is
+        //   open, with registeredAt set to the server's time.
         // - Admins: may create regardless of registrationOpen; ownerId can be set to a team member.
         allow create: if request.auth != null
           && request.resource.data.ownerId is string
@@ -323,6 +331,7 @@ service cloud.firestore {
           && (
             (
               request.auth.uid == request.resource.data.ownerId &&
+              request.resource.data.get('registeredAt', null) == request.time &&
               tournamentAllowsRegistration(
                 get(/databases/$(database)/documents/tournaments/$(tournamentId)).data
               )
@@ -330,11 +339,34 @@ service cloud.firestore {
             || isAdmin()
           );
 
-        // Owner or admin can update or delete the registration. Use isAdmin()
-        // so that admins defined under /admin/{uid} (isAdmin == true) are
-        // permitted in addition to super-admin custom claims.
-        allow update, delete: if request.auth != null && (
-          request.auth.uid == resource.data.ownerId || isAdmin()
+        // Owners can change or cancel their registration only while registration
+        // is open; after that they ask an admin. An edited team must still be
+        // valid, keep its owner and keep its place in line. Use isAdmin() so that
+        // admins defined under /admin/{uid} (isAdmin == true) are permitted in
+        // addition to super-admin custom claims.
+        allow update: if isAdmin() || (
+          request.auth != null
+          && request.auth.uid == resource.data.ownerId
+          && request.resource.data.ownerId == resource.data.ownerId
+          && registeredAtUnchanged()
+          && ownerOnTeam(
+            request.resource.data.team,
+            request.resource.data.ownerId
+          )
+          && teamSizeValid(
+            request.resource.data.team,
+            get(/databases/$(database)/documents/tournaments/$(tournamentId)).data
+          )
+          && tournamentAllowsRegistration(
+            get(/databases/$(database)/documents/tournaments/$(tournamentId)).data
+          )
+        );
+        allow delete: if isAdmin() || (
+          request.auth != null
+          && request.auth.uid == resource.data.ownerId
+          && tournamentAllowsRegistration(
+            get(/databases/$(database)/documents/tournaments/$(tournamentId)).data
+          )
         );
 
         // Reading registrations: any authenticated user can read to view who is registered.

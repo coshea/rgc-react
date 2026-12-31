@@ -7,11 +7,14 @@ import {
   addDoc,
   collection,
   deleteDoc,
+  deleteField,
   doc,
   getDoc,
   getDocs,
   query,
+  serverTimestamp,
   setDoc,
+  Timestamp,
   updateDoc,
   where,
 } from "firebase/firestore";
@@ -184,7 +187,16 @@ describe("tournament registration", () => {
       id: p.uid,
       displayName: p.firstName,
     })),
+    registeredAt: serverTimestamp(),
   });
+  // A team already in the closed tournament, registered before it closed.
+  const closedTeam = async () => {
+    const path = `tournaments/${tournaments.closed.id}/registrations/early`;
+    await env.withSecurityRulesDisabled((context) =>
+      setDoc(doc(context.firestore(), path), team(member, teammate)),
+    );
+    return path;
+  };
 
   it("works while the window is open", async () => {
     await assertSucceeds(
@@ -220,6 +232,45 @@ describe("tournament registration", () => {
     await assertFails(deleteDoc(doc(as(board), created.path)));
     await assertFails(deleteDoc(doc(as(teammate), created.path)));
     await assertSucceeds(deleteDoc(doc(as(member), created.path)));
+  });
+
+  it("can't be created with a chosen or missing registration time", async () => {
+    const open = registrations(member, tournaments.open.id);
+    const { registeredAt: _, ...untimed } = team(member, teammate);
+    await assertFails(addDoc(open, untimed));
+    await assertFails(
+      addDoc(open, { ...untimed, registeredAt: Timestamp.fromMillis(0) }),
+    );
+  });
+
+  it("lets the owner edit a valid team but not its owner or place in line", async () => {
+    const { path } = await addDoc(
+      registrations(member, tournaments.open.id),
+      team(member, teammate),
+    );
+    const mine = doc(as(member), path);
+    const { registeredAt: _, ...edited } = team(member, board);
+    await assertSucceeds(setDoc(mine, edited, { merge: true }));
+
+    await assertFails(
+      updateDoc(mine, { registeredAt: Timestamp.fromMillis(0) }),
+    );
+    await assertFails(updateDoc(mine, { registeredAt: serverTimestamp() }));
+    await assertFails(updateDoc(mine, { registeredAt: deleteField() }));
+    await assertFails(updateDoc(mine, { ownerId: board.uid }));
+    await assertFails(updateDoc(mine, { team: team(member).team }));
+    await assertFails(updateDoc(mine, { team: team(teammate, board).team }));
+  });
+
+  it("can't be changed or canceled by its owner after closing", async () => {
+    const path = await closedTeam();
+    const mine = doc(as(member), path);
+    await assertFails(updateDoc(mine, { openSpotsOptIn: true }));
+    await assertFails(deleteDoc(mine));
+
+    const asAdmin = doc(as(admin), path);
+    await assertSucceeds(updateDoc(asAdmin, { openSpotsOptIn: true }));
+    await assertSucceeds(deleteDoc(asAdmin));
   });
 });
 

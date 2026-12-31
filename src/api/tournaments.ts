@@ -21,6 +21,7 @@ import {
   getDoc,
   where,
   getDocs,
+  limit,
   addDoc,
   setDoc,
   updateDoc,
@@ -283,6 +284,28 @@ export interface UserRegistrationWithTournament {
     registeredAt?: Date;
   };
   tournament: ReturnType<typeof mapTournamentDoc>;
+  /** True when the team is past the tournament's `maxTeams` cap. */
+  isWaitlisted: boolean;
+}
+
+/**
+ * IDs of the teams that have a place, or null when none can be waitlisted: no
+ * cap, or the cap isn't reached. Uses the same order as the tournament page.
+ */
+async function fetchPlacedTeamIds(
+  tournamentId: string,
+  maxTeams: number | undefined,
+): Promise<Set<string> | null> {
+  if (!maxTeams || !Number.isFinite(maxTeams) || maxTeams <= 0) return null;
+  const cap = Math.ceil(maxTeams);
+  const snap = await getDocs(
+    query(
+      collection(db, "tournaments", tournamentId, "registrations"),
+      orderBy("registeredAt", "asc"),
+      limit(cap),
+    ),
+  );
+  return snap.docs.length < cap ? null : new Set(snap.docs.map((d) => d.id));
 }
 
 /**
@@ -297,6 +320,7 @@ function toUserRegistration(
   regDoc: QueryDocumentSnapshot<DocumentData>,
   tournament: ReturnType<typeof mapTournamentDoc>,
   uid: string,
+  placedTeamIds: Set<string> | null,
 ): UserRegistrationWithTournament {
   const regData = regDoc.data();
   const team = Array.isArray(regData.team)
@@ -317,6 +341,7 @@ function toUserRegistration(
       registeredAt: parseToDate(regData.registeredAt),
     },
     tournament,
+    isWaitlisted: placedTeamIds !== null && !placedTeamIds.has(regDoc.id),
   };
 }
 
@@ -329,7 +354,9 @@ function toUserRegistration(
  *
  * Two indexed collectionGroup queries find the user's registrations (as
  * captain via `ownerId`, as teammate via `memberIds`), then only the
- * referenced tournament documents are read. The date filter runs in code so
+ * referenced tournament documents are read. For upcoming tournaments with a
+ * team cap, the teams within it are read too, to tell who is waitlisted. The
+ * date filter runs in code so
  * tournaments whose `date` is stored as a string still match.
  *
  * Results are sorted by tournament date ascending.
@@ -399,10 +426,30 @@ export async function fetchUserUpcomingRegistrations(
           upcomingById.set(tSnap.id, tournament);
         }
 
+        const placedTeamIds = new Map(
+          await Promise.all(
+            Array.from(
+              upcomingById,
+              async ([id, { maxTeams }]) =>
+                [id, await fetchPlacedTeamIds(id, maxTeams)] as const,
+            ),
+          ),
+        );
+
         const results: UserRegistrationWithTournament[] = [];
         for (const d of regDocs.values()) {
-          const tournament = upcomingById.get(d.ref.parent.parent?.id ?? "");
-          if (tournament) results.push(toUserRegistration(d, tournament, uid));
+          const tournamentId = d.ref.parent.parent?.id ?? "";
+          const tournament = upcomingById.get(tournamentId);
+          if (tournament) {
+            results.push(
+              toUserRegistration(
+                d,
+                tournament,
+                uid,
+                placedTeamIds.get(tournamentId) ?? null,
+              ),
+            );
+          }
         }
 
         return results.sort(

@@ -28,7 +28,7 @@ vi.mock("@/providers/toast", () => ({
   addToast: (args: any) => addToastMock(args),
 }));
 // Shared mutable ref so the @heroui/react MockTextField can pass a field id to
-// the react-aria-components Label (which is imported separately in tournament-editor.tsx).
+// the react-aria-components Label (which is imported separately in the editor sections).
 const fieldCtxRef = vi.hoisted(() => ({ current: "" }));
 
 vi.mock("react-aria-components", async (orig) => {

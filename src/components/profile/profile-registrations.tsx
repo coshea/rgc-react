@@ -66,7 +66,11 @@ export function NextRegistration({
   const goldTee = next.registration.team.some(
     (m) => m.id === profileId && m.goldTee,
   );
-  const detail = [teammatesLabel(next, profileId), goldTee ? "Gold tees" : ""]
+  const detail = [
+    next.isWaitlisted ? "Waitlisted" : "",
+    teammatesLabel(next, profileId),
+    goldTee ? "Gold tees" : "",
+  ]
     .filter(Boolean)
     .join(" · ");
 
@@ -128,7 +132,7 @@ export function RegistrationList({
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       {registrations.map((r) => {
-        const { registration, tournament } = r;
+        const { registration, tournament, isWaitlisted } = r;
         const maxPlayers = tournament.players ?? 1;
         const openSpots = Math.max(0, maxPlayers - registration.team.length);
         const regDate = registration.registeredAt;
@@ -143,8 +147,12 @@ export function RegistrationList({
               <Card.Header className="pb-1">
                 <div className="flex min-w-0 items-center justify-between gap-2">
                   <p className="truncate font-semibold">{tournament.title}</p>
-                  <Chip size="sm" variant="tertiary" color="success">
-                    Registered
+                  <Chip
+                    size="sm"
+                    variant="tertiary"
+                    color={isWaitlisted ? "warning" : "success"}
+                  >
+                    {isWaitlisted ? "Waitlisted" : "Registered"}
                   </Chip>
                 </div>
                 <p className="text-xs text-muted">
@@ -162,7 +170,7 @@ export function RegistrationList({
                   teamNumber={1}
                   displayTeam={registration.team}
                   leaderId={registration.ownerId}
-                  isWaitlisted={false}
+                  isWaitlisted={isWaitlisted}
                   openSpots={openSpots}
                   showOpenSpots={
                     registration.openSpotsOptIn === true && openSpots > 0

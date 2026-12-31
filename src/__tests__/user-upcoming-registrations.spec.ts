@@ -29,6 +29,7 @@ vi.mock("firebase/firestore", () => ({
     value,
   })),
   orderBy: vi.fn((field: string) => ({ field, op: "orderBy", value: null })),
+  limit: vi.fn((n: number) => ({ field: "", op: "limit", value: n })),
   getDocs: (...args: unknown[]) => getDocsMock(...args),
   getDoc: (...args: unknown[]) => getDocMock(...args),
   doc: vi.fn((_db: unknown, ...path: string[]) => path.join("/")),
@@ -190,6 +191,49 @@ describe("fetchUserUpcomingRegistrations", () => {
       result.map((r) => `${r.tournament.firestoreId}/${r.registration.id}`),
     ).toEqual(["t-open/r-captain"]);
     expect(captureExceptionMock).not.toHaveBeenCalled();
+  });
+
+  describe("waitlist", () => {
+    // The capped tournament's teams in registration order.
+    const withTeams = (maxTeams: number | undefined, ids: string[]) => {
+      getDocMock.mockImplementation(async (path: string) => {
+        const id = path.split("/")[1];
+        const data = { ...tournaments[id], maxTeams };
+        return { id, exists: () => true, data: () => data };
+      });
+      getDocsMock.mockImplementation(async (q: MockQuery) => {
+        if (q.col === "tournaments/t-open/registrations") {
+          const cap = q.constraints.find((c) => c.op === "limit")
+            ?.value as number;
+          return { docs: ids.slice(0, cap).map((id) => ({ id })) };
+        }
+        return {
+          docs: registrations.filter(
+            (d) =>
+              d.ref.path === "tournaments/t-open/registrations/r-captain" &&
+              q.constraints.every((c) => matches(d, c)),
+          ),
+        };
+      });
+    };
+    const waitlisted = async () =>
+      (await fetchUserUpcomingRegistrations("me")).map((r) => r.isWaitlisted);
+
+    it("marks a team past the cap", async () => {
+      withTeams(2, ["a", "b", "r-captain"]);
+      expect(await waitlisted()).toEqual([true]);
+    });
+
+    it("doesn't mark the last team within the cap", async () => {
+      withTeams(2, ["a", "r-captain", "b"]);
+      expect(await waitlisted()).toEqual([false]);
+    });
+
+    it("doesn't read other teams when there is no cap", async () => {
+      withTeams(undefined, ["a", "b", "r-captain"]);
+      expect(await waitlisted()).toEqual([false]);
+      expect(getDocsMock).toHaveBeenCalledTimes(2);
+    });
   });
 
   it("reports and rethrows Firestore errors instead of returning an empty list", async () => {
