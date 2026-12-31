@@ -183,12 +183,11 @@ export function useTournamentForm(
     });
   }, [liveBracketWinnerGroupsKey]);
 
-  // Sync previousTournamentId state with tournament prop updates
+  // Follow changes to the saved previousTournamentId. Only the saved value is a
+  // dependency: reacting to the form's own value would undo the admin's pick.
   React.useEffect(() => {
-    if (incomingPreviousTournamentId !== previousTournamentId) {
-      setPreviousTournamentId(incomingPreviousTournamentId);
-    }
-  }, [incomingPreviousTournamentId, previousTournamentId]);
+    setPreviousTournamentId(incomingPreviousTournamentId);
+  }, [incomingPreviousTournamentId]);
 
   const automatedBracketWinnerGroups = React.useMemo(
     () => winnerGroups.filter(isAutomatedBracketWinnerGroup),
