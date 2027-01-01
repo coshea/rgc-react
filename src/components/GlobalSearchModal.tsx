@@ -6,6 +6,7 @@ import { useNavigate } from "react-router-dom";
 import { siteConfig } from "@/config/site";
 import { useYearlyTournaments } from "@/hooks/useYearlyTournaments";
 import { TournamentStatus } from "@/types/tournament";
+import { getSeasonYear } from "@/utils/season";
 
 // Paths excluded from search (admin-only, auth flow, or settings pages)
 const EXCLUDED_SEARCH_PATHS = new Set([
@@ -66,7 +67,7 @@ interface Props {
 export function GlobalSearchModal({ isOpen, onClose }: Props) {
   const [searchQuery, setSearchQuery] = useState("");
   const navigate = useNavigate();
-  const currentYear = new Date().getFullYear();
+  const currentYear = getSeasonYear();
 
   const { tournaments, isLoading: loading } = useYearlyTournaments({
     year: currentYear,

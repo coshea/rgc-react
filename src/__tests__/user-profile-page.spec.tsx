@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { getSeasonYear } from "@/utils/season";
 import { render, screen, fireEvent } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -50,7 +51,6 @@ vi.mock("@/hooks/useUserTournaments", () => ({
         championshipType: "club-champion",
         year: 2024,
         placement: "champion",
-        date: "2024-06-15",
       },
       {
         id: "c2",
@@ -58,7 +58,6 @@ vi.mock("@/hooks/useUserTournaments", () => ({
         championshipType: "pisano-cup",
         year: 2025,
         placement: "runner-up",
-        date: "2025-06-15",
       },
     ],
   }),
@@ -79,8 +78,8 @@ vi.mock("@/hooks/useUserTournaments", () => ({
       {
         id: "w1",
         tournamentName: "Fall Scramble",
-        year: new Date().getFullYear(),
-        date: `${new Date().getFullYear()}-01-12T00:00:00.000Z`,
+        year: getSeasonYear(),
+        date: `${getSeasonYear()}-01-12T00:00:00.000Z`,
         prize: 120,
         position: 1,
         isMajor: false,

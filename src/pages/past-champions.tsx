@@ -11,6 +11,7 @@ import { useAuth } from "@/providers/AuthProvider";
 import { useAdminFlag } from "@/components/membership/hooks";
 import type { UnifiedChampionship } from "@/types/championship";
 import { usePageTracking } from "@/hooks/usePageTracking";
+import { getSeasonYear } from "@/utils/season";
 
 interface PastChampionsProps {
   showAllYears?: boolean;
@@ -27,7 +28,7 @@ export default function PastChampions({
   const { isAdmin } = useAdminFlag(user);
 
   // Start with undefined to discover all years, then narrow to latest year
-  const currentYear = new Date().getFullYear();
+  const currentYear = getSeasonYear();
   const [targetYear, setTargetYear] = useState<number | undefined>(undefined);
 
   const {

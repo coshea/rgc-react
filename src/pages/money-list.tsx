@@ -7,8 +7,9 @@ import { YearlyWinningsStandings } from "@/components/yearly-winnings-standings"
 import { TournamentBreakdown } from "@/components/tournament-breakdown";
 import { YearlyTeamWinners } from "@/components/yearly-team-winners";
 import { usePageTracking } from "@/hooks/usePageTracking";
+import { getSeasonYear } from "@/utils/season";
 
-const currentYear = new Date().getFullYear();
+const currentYear = getSeasonYear();
 const years = [currentYear, currentYear - 1];
 
 const MONEY_LIST_VIEWS = [

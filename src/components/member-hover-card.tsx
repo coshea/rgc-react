@@ -14,6 +14,7 @@ import { useAuth } from "@/providers/AuthProvider";
 import { CHAMPIONSHIP_TYPES } from "@/types/championship";
 import { BOARD_ROLE_META, formatBoardRoleLabel } from "@/types/roles";
 import { rankStandings } from "@/utils/standings";
+import { getSeasonYear } from "@/utils/season";
 
 interface MemberHoverCardProps {
   /** The member's `users/{uid}` id. Without one, children render as-is. */
@@ -128,7 +129,7 @@ function StatCell({
 /** Exported for tests; use `MemberHoverCard`. */
 export function MemberHoverCardBody({ userId }: { userId: string }) {
   const { user, isLoading } = useUserById(userId);
-  const year = new Date().getFullYear();
+  const year = getSeasonYear();
   const season = useSeasonStats(userId, year);
   const { championships, isLoading: championshipsLoading } =
     useUserChampionships({ userId });

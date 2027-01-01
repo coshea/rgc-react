@@ -28,7 +28,6 @@ export interface UserChampionship {
   year: number;
   championshipType: string;
   placement: "champion" | "runner-up";
-  date: string;
 }
 
 export interface UserWinnings {
@@ -68,7 +67,6 @@ export function useUserChampionships(userId: string | undefined) {
             year: championship.year,
             championshipType: championship.championshipType,
             placement: "champion",
-            date: `${championship.year}-06-15`, // Default date, TODO: use real tournament dates
           });
         }
 
@@ -83,7 +81,6 @@ export function useUserChampionships(userId: string | undefined) {
             year: championship.year,
             championshipType: championship.championshipType,
             placement: "runner-up",
-            date: `${championship.year}-06-15`, // Default date, TODO: use real tournament dates
           });
         }
       });

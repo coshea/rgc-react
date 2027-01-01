@@ -1,7 +1,9 @@
 // The made-up people in the emulator data. Never use real members here.
 export const PASSWORD = "emulator-only-password";
 
-const thisYear = new Date().getUTCFullYear();
+// The local year, as the site uses. The UTC year is already next year on the
+// evening of New Year's Eve in the US.
+export const thisYear = new Date().getFullYear();
 
 export type Person = {
   uid: string;

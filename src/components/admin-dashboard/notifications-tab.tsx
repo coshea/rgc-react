@@ -39,6 +39,7 @@ import type { User } from "@/api/users";
 import type { AppNotification, NotificationType } from "@/types/notification";
 import { NOTIFICATION_TYPE_META } from "@/types/notification";
 import { EmptyStateMessage } from "@/components/empty-state-message";
+import { getSeasonYear } from "@/utils/season";
 
 interface TournamentOption {
   id: string;
@@ -226,7 +227,7 @@ export function NotificationsTab() {
             where(
               "date",
               ">=",
-              Timestamp.fromDate(new Date(currentYear, 0, 1)),
+              Timestamp.fromDate(new Date(getSeasonYear(), 0, 1)),
             ),
             where(
               "date",

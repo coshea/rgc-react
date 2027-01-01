@@ -25,6 +25,7 @@ import { useYearlyTournaments } from "@/hooks/useYearlyTournaments";
 import { formatEventDate } from "@/utils/tournamentResults";
 import { guessChampionshipTournament } from "@@/seasonWrapped/types";
 import { PlayerEntrySection } from "./player-entry-section";
+import { getSeasonYear } from "@/utils/season";
 
 interface ChampionshipEditorModalProps {
   isOpen: boolean;
@@ -61,7 +62,7 @@ export function ChampionshipEditorModal({
   const { users, isLoading: usersLoading } = useUsers();
 
   const [formData, setFormData] = useState<ChampionshipFormData>({
-    year: new Date().getFullYear(),
+    year: getSeasonYear(),
     championshipType: "club-champion",
     winners: [{ name: "", id: "", isHistorical: false }],
     runnersUp: [],
@@ -114,7 +115,7 @@ export function ChampionshipEditorModal({
     } else {
       // Reset form for new championship
       setFormData({
-        year: new Date().getFullYear(),
+        year: getSeasonYear(),
         championshipType: "club-champion",
         winners: [{ name: "", id: "", isHistorical: false }],
         runnersUp: [],
@@ -210,7 +211,7 @@ export function ChampionshipEditorModal({
   const handleClose = () => {
     if (!isSubmitting) {
       setFormData({
-        year: new Date().getFullYear(),
+        year: getSeasonYear(),
         championshipType: "club-champion",
         winners: [{ name: "", id: "", isHistorical: false }],
         runnersUp: [],

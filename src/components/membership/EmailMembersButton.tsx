@@ -21,14 +21,14 @@ export function getEmailAddresses(
       return members
         .filter(
           (m) =>
-            m.lastPaidYear === currentYear &&
+            (m.lastPaidYear ?? 0) >= currentYear &&
             m.membershipType === "full" &&
             m.email?.trim(),
         )
         .map((m) => m.email!.trim());
     case "paid-this-year":
       return members
-        .filter((m) => m.lastPaidYear === currentYear && m.email?.trim())
+        .filter((m) => (m.lastPaidYear ?? 0) >= currentYear && m.email?.trim())
         .map((m) => m.email!.trim());
     case "active-last-2-years":
       return members

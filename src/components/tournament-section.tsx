@@ -5,6 +5,7 @@ import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Icon } from "@iconify/react";
 import { useNavigate } from "react-router-dom";
+import { getSeasonYear } from "@/utils/season";
 
 /*
  * Tournament section on the home page displaying a 
@@ -12,7 +13,7 @@ list of tournaments in card view
  */
 export function TournamentSection() {
   const navigate = useNavigate();
-  const currentYear = new Date().getFullYear();
+  const seasonYear = getSeasonYear();
 
   const { data: latestYear, isLoading: latestYearLoading } = useQuery<
     number | null
@@ -38,7 +39,8 @@ export function TournamentSection() {
     staleTime: 1000 * 60 * 5,
   });
 
-  const yearToShow = latestYear ?? currentYear;
+  // Next season's tournaments can be entered early without moving the page on.
+  const yearToShow = Math.min(latestYear ?? seasonYear, seasonYear);
   const { tournaments, isLoading: tournamentsLoading } = useYearlyTournaments({
     year: yearToShow,
     enabled: !latestYearLoading,

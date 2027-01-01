@@ -12,12 +12,13 @@ import { siteConfig } from "@/config/site";
 import { copyOrMailtoEmails } from "@/utils/email";
 import { OverviewKpi } from "@/components/admin-dashboard/overview-kpi";
 import { PaymentMethodSplit } from "@/components/admin-dashboard/payment-method-split";
+import { getSeasonYear } from "@/utils/season";
 
 // ─── Main component ────────────────────────────────────────────────────────────
 
 export function MemberOverviewTab() {
   const currentYear = new Date().getFullYear();
-  const [year, setYear] = useState(currentYear);
+  const [year, setYear] = useState(() => getSeasonYear());
   const [showNotPaid, setShowNotPaid] = useState(false);
   const navigate = useNavigate();
 

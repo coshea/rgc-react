@@ -64,6 +64,7 @@ function writeAdminViewPref(on: boolean) {
 }
 
 import { usePageTracking } from "@/hooks/usePageTracking";
+import { getSeasonYear } from "@/utils/season";
 
 export default function MembershipDirectoryPage() {
   usePageTracking("Member Directory");
@@ -76,7 +77,7 @@ export default function MembershipDirectoryPage() {
   const showAdmin = isAdmin && adminView;
   const isAdminOrBoard = showAdmin || isBoardMember;
   const queryClient = useQueryClient(); // For invalidating queries after user operations
-  const currentYear = new Date().getFullYear();
+  const currentYear = getSeasonYear();
   const membersHook = useMembers(currentYear);
   const allMembers = membersHook.allMembers;
   const pageLoading = loading || membersHook.loading;

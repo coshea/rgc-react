@@ -31,6 +31,7 @@ import { hasStoredPushPreferenceEnabled } from "@/utils/notificationPreferences"
 import { isAllowedBoardRole } from "@/types/roles";
 import { addToast } from "@/providers/toast";
 import * as Sentry from "@sentry/react";
+import { getSeasonYear } from "@/utils/season";
 
 // ─── Row shape ────────────────────────────────────────────────────────────────
 
@@ -213,7 +214,7 @@ function RowEditButton({ onEdit }: { onEdit: () => void }) {
 // ─── Main component ────────────────────────────────────────────────────────────
 
 export function MemberDataGridTab() {
-  const currentYear = new Date().getFullYear();
+  const currentYear = getSeasonYear();
   const { user: authUser } = useAuth();
   const { isAdmin } = useAdminFlag(authUser);
 

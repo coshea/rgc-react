@@ -30,6 +30,7 @@ import {
   NextRegistration,
   RegistrationList,
 } from "@/components/profile/profile-registrations";
+import { getSeasonYear } from "@/utils/season";
 
 const PROFILE_TABS = {
   overview: "overview",
@@ -168,7 +169,7 @@ const UserProfilePage: React.FC = () => {
     );
   }
 
-  const currentYear = new Date().getFullYear();
+  const currentYear = getSeasonYear();
   const currentYearWinnings =
     winnings?.yearly.find((w) => w.year === currentYear)?.amount ?? 0;
   const lastYearWinnings = winnings?.yearly.find(

@@ -5,6 +5,7 @@ import {
 } from "@/components/membership/hooks";
 import { useMemberAccess } from "@/hooks/useMemberAccess";
 import { useAuth } from "@/providers/AuthProvider";
+import { getSeasonYear } from "@/utils/season";
 
 /**
  * useMembers
@@ -15,7 +16,7 @@ import { useAuth } from "@/providers/AuthProvider";
  * - If admin: returns full list plus activeSet to allow UI toggling.
  * Returned shape keeps parity with prior inline logic while standardizing filtering.
  */
-export function useMembers(year = new Date().getFullYear()) {
+export function useMembers(year = getSeasonYear()) {
   const { user, userLoggedIn, loading: authLoading } = useAuth();
   const { isAdmin, loadingAdmin } = useAdminFlag(user);
   const { canViewMembers, loading: loadingAccess } = useMemberAccess();
