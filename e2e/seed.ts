@@ -4,7 +4,8 @@
 // Run by the Playwright tests before each test, and by `npm run dev:demo`.
 import { pathToFileURL } from "node:url";
 
-import { fullName, PASSWORD, people, type Person } from "./people.ts";
+import { getSeasonYear } from "../src/utils/season.ts";
+import { fullName, PASSWORD, people, thisYear, type Person } from "./people.ts";
 
 const PROJECT = "demo-rgc";
 const AUTH = "http://127.0.0.1:9099";
@@ -99,7 +100,7 @@ function documents(): Record<string, Data> {
     [`tournaments/${tournaments.finished.id}`]: {
       title: tournaments.finished.title,
       description: "Played earlier this year.",
-      date: new Date(Date.UTC(now.getUTCFullYear(), 0, 2)),
+      date: new Date(Date.UTC(getSeasonYear(), 0, 2)),
       players: 1,
       prizePool: 200,
       tee: "Blue",
@@ -127,7 +128,7 @@ function documents(): Record<string, Data> {
       ],
     },
     "championships/last-year": {
-      year: now.getUTCFullYear() - 1,
+      year: getSeasonYear() - 1,
       championshipType: "club-champion",
       winnerNames: [fullName(people.board)],
       winnerIds: [people.board.uid],
@@ -145,7 +146,7 @@ function documents(): Record<string, Data> {
     },
     "memberPayments/payment-teammate": {
       userId: people.teammate.uid,
-      year: now.getUTCFullYear(),
+      year: thisYear,
       amount: 100,
       purpose: "dues",
       membershipType: "full",

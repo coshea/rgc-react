@@ -1,4 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
+import { getSeasonYear } from "@/utils/season";
 import { render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 
@@ -27,7 +28,7 @@ vi.mock("@/hooks/useChampionships", () => ({
   }),
 }));
 
-const year = new Date().getFullYear();
+const year = getSeasonYear();
 
 function earner(userId: string, total: number, firsts = 0): UserYearlyWinnings {
   return {

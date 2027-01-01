@@ -13,6 +13,7 @@ import {
   where,
 } from "firebase/firestore";
 import { EmptyStateMessage } from "@/components/empty-state-message";
+import { getSeasonYear } from "@/utils/season";
 
 // ─── Year options ─────────────────────────────────────────────────────────────
 
@@ -57,7 +58,7 @@ function useYearTournamentsRealtime(year: number) {
 // ─── Main component ────────────────────────────────────────────────────────────
 
 export function TournamentStatusTab() {
-  const [selectedYear, setSelectedYear] = useState<number>(CURRENT_YEAR);
+  const [selectedYear, setSelectedYear] = useState<number>(() => getSeasonYear());
 
   const { tournaments, loading: isLoading } =
     useYearTournamentsRealtime(selectedYear);

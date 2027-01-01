@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { getSeasonYear } from "@/utils/season";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import { SeasonAwardsManager } from "@/components/season-awards-manager";
@@ -145,6 +146,6 @@ describe("SeasonAwardsManager", () => {
     expect(payload.userDisplayName).toBe("Alice Member");
     expect(payload.awardType).toBe(SeasonAwardType.HoleInOne);
     expect(payload.amount).toBe(75);
-    expect(payload.seasonYear).toBe(new Date().getFullYear());
+    expect(payload.seasonYear).toBe(getSeasonYear());
   });
 });

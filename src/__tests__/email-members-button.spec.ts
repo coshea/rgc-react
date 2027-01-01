@@ -193,9 +193,17 @@ describe("getEmailAddresses", () => {
         users,
         activeSet,
         "full-members-this-year",
-        1990,
+        2999,
       );
       expect(result).toEqual([]);
+    });
+
+    it("includes members who already paid for a later year", () => {
+      const early = { ...users[0], email: "early@example.com" };
+      early.lastPaidYear = 2027;
+      expect(
+        getEmailAddresses([early], activeSet, "paid-this-year", 2026),
+      ).toEqual(["early@example.com"]);
     });
   });
 });

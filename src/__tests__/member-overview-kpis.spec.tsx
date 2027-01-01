@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { getSeasonYear } from "@/utils/season";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import { MemoryRouter } from "react-router-dom";
@@ -6,7 +7,7 @@ import { MemoryRouter } from "react-router-dom";
 import { MemberOverviewTab } from "@/components/admin-dashboard/member-overview-tab";
 import { PaymentMethodSplit } from "@/components/admin-dashboard/payment-method-split";
 
-const year = new Date().getFullYear();
+const year = getSeasonYear();
 
 vi.mock("@/hooks/useMembers", () => ({
   useMembers: () => ({

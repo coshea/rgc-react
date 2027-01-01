@@ -25,6 +25,7 @@ import {
   SEASON_AWARD_DEFAULT_AMOUNTS,
   SEASON_AWARD_LABELS,
 } from "@/types/seasonAwards";
+import { getSeasonYear } from "@/utils/season";
 
 const MIN_AWARD_YEAR = 2000;
 const MAX_AWARD_YEAR = 2100;
@@ -49,7 +50,7 @@ export function SeasonAwardsManager() {
     () => Object.values(SeasonAwardType) as SeasonAwardType[],
     [],
   );
-  const currentYear = new Date().getFullYear();
+  const currentYear = getSeasonYear();
   const [selectedYear, setSelectedYear] = React.useState<number>(currentYear);
   const [seasonAwards, setSeasonAwards] = React.useState<SeasonAward[]>([]);
   const [awardsLoading, setAwardsLoading] = React.useState(false);

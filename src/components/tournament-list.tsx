@@ -11,6 +11,7 @@ import {
 } from "@/components/tournament-status-chip";
 import { TournamentStatusCard } from "@/components/tournament-status-card";
 import { EmptyStateMessage } from "@/components/empty-state-message";
+import { getSeasonYear } from "@/utils/season";
 
 interface TournamentListProps {
   tournaments: Tournament[];
@@ -29,7 +30,7 @@ export const TournamentList: React.FC<TournamentListProps> = ({
   const navigate = useNavigate();
   const [filterStatus, setFilterStatus] = React.useState<FilterStatus>("all");
   const [yearFilter, setYearFilter] = React.useState<number>(() =>
-    new Date().getUTCFullYear(),
+    getSeasonYear(),
   );
 
   const availableYears = React.useMemo(() => {

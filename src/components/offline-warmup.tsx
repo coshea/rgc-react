@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useUserRegistrations } from "@/hooks/useUserTournaments";
 import { useYearlyTournaments } from "@/hooks/useYearlyTournaments";
 import { useAuth } from "@/providers/AuthProvider";
+import { getSeasonYear } from "@/utils/season";
 
 const WARMUP_DELAY_MS = 3000;
 
@@ -23,7 +24,7 @@ export function OfflineWarmup() {
   }, []);
 
   const uid = ready && !loading ? user?.uid : undefined;
-  useYearlyTournaments({ year: new Date().getFullYear(), enabled: !!uid });
+  useYearlyTournaments({ year: getSeasonYear(), enabled: !!uid });
   useUserRegistrations(uid);
 
   return null;

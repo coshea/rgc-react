@@ -138,7 +138,9 @@ describe("MembershipPage - new member flow", () => {
   it("shows errors when submitting empty new member application", async () => {
     renderMembershipPage();
     fireEvent.click(
-      await screen.findByRole("button", { name: /^Join for 2026$/i }),
+      await screen.findByRole("button", {
+        name: `Join for ${new Date().getFullYear()}`,
+      }),
     );
 
     // Step 2
@@ -175,7 +177,9 @@ describe("MembershipPage - new member flow", () => {
     renderMembershipPage();
 
     fireEvent.click(
-      await screen.findByRole("button", { name: /^Join for 2026$/i }),
+      await screen.findByRole("button", {
+        name: `Join for ${new Date().getFullYear()}`,
+      }),
     );
     fireEvent.click(
       await screen.findByRole("button", { name: /Apply & Pay Dues/i }),
@@ -217,7 +221,9 @@ describe("MembershipPage - renew", () => {
   it("records a renewal payment", async () => {
     renderMembershipPage();
     fireEvent.click(
-      await screen.findByRole("button", { name: /^Join for 2026$/i }),
+      await screen.findByRole("button", {
+        name: `Join for ${new Date().getFullYear()}`,
+      }),
     );
     fireEvent.click(await screen.findByRole("button", { name: /^Continue$/i }));
 
